@@ -107,7 +107,7 @@ Go to the KREUU repository on GitHub.
 It should look similar to:
 
 ```text
-https://github.com/USERNAME/KREUU.git
+https://github.com/dyvyneee/KREUU.git
 ```
 
 ### Step 3: Open PowerShell or VS Code Terminal
