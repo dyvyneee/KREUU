@@ -172,7 +172,7 @@ If you see this, your GitHub connection is working.
 If `git remote -v` returns nothing, you can connect your local repository manually:
 
 ```bash
-git remote add origin https://github.com/USERNAME/KREUU.git
+git remote add origin https://github.com/dyvyneee/KREUU.git
 ```
 
 Then verify:
