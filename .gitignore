@@ -18,3 +18,9 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+
+# Added for KREUU Core: ignore env files and virtualenvs anywhere in the repo
+.env.*
+!.env.example
+.venv/
+venv/
