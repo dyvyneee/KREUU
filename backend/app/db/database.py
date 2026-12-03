@@ -1,3 +1,5 @@
+from collections.abc import AsyncGenerator
+
 from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -28,12 +30,9 @@ AsyncSessionLocal = async_sessionmaker(
     autoflush=False,
 )
 
-# Kept so existing imports of SessionLocal still work.
-SessionLocal = AsyncSessionLocal
-
 Base = declarative_base()
 
 
-async def get_db():
+async def get_db() -> AsyncGenerator[AsyncSession, None]:
     async with AsyncSessionLocal() as session:
         yield session
