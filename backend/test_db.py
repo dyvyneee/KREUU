@@ -9,13 +9,18 @@ async def main():
     try:
         async with engine.connect() as connection:
             result = await connection.execute(text("SELECT version()"))
-            print("Database connected successfully!")
+
+            print("DATABASE CONNECTION SUCCESSFUL!")
+            print("POSTGRESQL VERSION:")
             print(result.scalar())
+
     except Exception as error:
-        print("Database connection failed!")
-        print(error)
+        print("DATABASE CONNECTION FAILED!")
+        print(f"Error: {error}")
+
     finally:
         await engine.dispose()
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
