@@ -5,14 +5,14 @@ from sqlalchemy import text
 from app.db.database import engine
 
 
-async def main():
+async def main() -> None:
     try:
         async with engine.connect() as connection:
             result = await connection.execute(text("SELECT version()"))
+            version = result.scalar_one()
 
-            print("DATABASE CONNECTION SUCCESSFUL!")
-            print("POSTGRESQL VERSION:")
-            print(result.scalar())
+        print("DATABASE CONNECTION SUCCESSFUL!")
+        print(f"PostgreSQL version: {version}")
 
     except Exception as error:
         print("DATABASE CONNECTION FAILED!")

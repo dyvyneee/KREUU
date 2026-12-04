@@ -26,6 +26,14 @@ class UserResponse(UserBase):
     model_config = ConfigDict(from_attributes=True)
 
 
-# Compatibility with Tee's registration contract
-RegisterRequest = UserCreate
-UserPublic = UserResponse
+class RegisterRequest(UserCreate):
+    pass
+
+
+class UserPublic(BaseModel):
+    id: UUID
+    email: EmailStr
+    display_name: str
+    created_at: datetime
+
+    model_config = ConfigDict(from_attributes=True)
