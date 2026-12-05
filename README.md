@@ -327,7 +327,7 @@ source .venv/bin/activate
 Install the project dependencies:
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt -r requirements-auth.txt -r requirements-worker.txt
 ```
 
 **Important:** Always activate your virtual environment before running backend commands.
@@ -340,8 +340,29 @@ Make sure:
 
 - Docker Desktop is running.
 - PostgreSQL is healthy.
+- Redis is available at the configured `REDIS_URL`.
 - Your virtual environment is activated.
 - You are inside the backend directory.
+
+Apply the database migrations before starting the API:
+
+```bash
+alembic upgrade head
+```
+
+For local development, start Redis in a separate terminal from the repository root:
+
+```powershell
+docker run --rm --name kreuu-redis -p 6379:6379 redis:7
+```
+
+Start a Celery worker in another terminal from the backend directory:
+
+```powershell
+.\.venv\Scripts\celery.exe -A app.services.celery_app:celery_app worker --loglevel=INFO --pool=solo
+```
+
+`app.services.tasks.ping_task` is a queue smoke task; application code can enqueue it with `ping_task.delay()`.
 
 Run:
 
