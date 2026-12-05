@@ -353,7 +353,7 @@ alembic upgrade head
 For local development, start Redis in a separate terminal from the repository root:
 
 ```powershell
-docker run --rm --name kreuu-redis -p 6379:6379 redis:7
+docker run --rm --name kreuu-redis -p 127.0.0.1:6379:6379 redis:7
 ```
 
 Start a Celery worker in another terminal from the backend directory:
@@ -363,6 +363,11 @@ Start a Celery worker in another terminal from the backend directory:
 ```
 
 `app.services.tasks.ping_task` is a queue smoke task; application code can enqueue it with `ping_task.delay()`.
+Use `app.services.cache` for JSON cache reads/writes/deletes, and
+`app.services.conversation_state` for conversation-scoped JSON state. Conversation state
+expires after one hour by default; pass `ttl_seconds` to `set_conversation_state` to
+override it. For background persistence, enqueue
+`store_conversation_state_task.delay(conversation_id, state, ttl_seconds=3600)`.
 
 Run:
 
