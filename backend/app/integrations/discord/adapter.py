@@ -406,9 +406,13 @@ class DiscordAdapter(BasePlatformAdapter):
             headers = {"Authorization": f"Bot {self._bot_token}"}
             is_followup = False
 
-        sent_ids: list[str] = []
-        for index, chunk in enumerate(chunks):
-            body: dict[str, Any] = {"content": chunk}
+        async def send_chunk(index: int, chunk: str) -> str | None:
+            body: dict[str, Any] = {
+                "content": chunk,
+                # Never let AI-generated text ping @everyone/@here, roles, or users;
+                # still notify the person KREUU is replying to.
+                "allowed_mentions": {"parse": [], "replied_user": True},
+            }
             if not is_followup and index == 0 and message.reply_to_message_id:
                 body["message_reference"] = {
                     "message_id": str(message.reply_to_message_id),
@@ -417,7 +421,10 @@ class DiscordAdapter(BasePlatformAdapter):
 
             response = await self._post_json_checked(url, payload=body, headers=headers)
             if isinstance(response.body, dict) and "id" in response.body:
-                sent_ids.append(str(response.body["id"]))
+                return str(response.body["id"])
+            return None
+
+        sent_ids = await self._deliver_chunks(message.delivery_id, chunks, send_chunk)
 
         return DeliveryReceipt(
             platform="discord",

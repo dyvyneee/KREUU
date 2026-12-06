@@ -150,16 +150,16 @@ def test_webhook_handler_defers_discord_slash_commands_within_3s():
             "discord",
             headers={"X-Signature-Ed25519": "aa" * 64, "X-Signature-Timestamp": "1700000000"},
             raw_body=raw,
-            defer_discord_interactions=True,
-            schedule_background=lambda coro: scheduled.append(coro),
+            schedule_background=scheduled.append,
         )
     )
     assert res.status_code == 200
     assert res.body == {"type": 5}
     assert len(scheduled) == 1
 
-    # Executing the scheduled background task sends the followup reply
-    result = run(scheduled[0])
+    # The scheduler receives a zero-argument async function (FastAPI's
+    # BackgroundTasks.add_task contract); running it sends the followup reply.
+    result = run(scheduled[0]())
     assert result.status == "replied"
     assert env["dc_http"].calls[0].url == "https://discord.com/api/v10/webhooks/app-1/tok-abc"
 

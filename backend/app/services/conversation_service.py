@@ -156,6 +156,18 @@ class InMemoryConversationStore:
             seen.popitem(last=False)
         return True
 
+    async def forget_processed(
+        self,
+        platform: Platform,
+        group_id: str,
+        message_id: str,
+    ) -> None:
+        """Un-mark `message_id` so a redelivery after a failure is processed again."""
+        key = make_thread_id(platform, group_id)
+        seen = self._seen_ids.get(key)
+        if seen is not None:
+            seen.pop(message_id, None)
+
     async def append_message(
         self,
         platform: Platform,
@@ -164,7 +176,11 @@ class InMemoryConversationStore:
         *,
         message_id: str | None = None,
     ) -> None:
-        """Persist a message into the isolated group history."""
+        """Persist a message into the isolated group history.
+
+        Idempotent per `message_id`: storing the same platform message twice
+        (e.g. a redelivery after a failed reply) keeps a single copy.
+        """
         key = make_thread_id(platform, group_id)
         group = await self.get_or_create_group(platform, group_id)
         if not message.is_bot and message.sender_id:
@@ -174,6 +190,9 @@ class InMemoryConversationStore:
         if buf is None:
             buf = deque(maxlen=self._max_messages)
             self._history[key] = buf
+
+        if message_id is not None and any(item.message_id == message_id for item in buf):
+            return
 
         if message_id is None:
             self._seq += 1

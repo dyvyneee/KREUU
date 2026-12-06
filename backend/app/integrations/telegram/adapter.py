@@ -210,9 +210,8 @@ class TelegramAdapter(BasePlatformAdapter):
             return DeliveryReceipt(platform="telegram", group_id=message.group_id, chunks_sent=0)
 
         url = f"{self._api_base_url}/bot{self._bot_token}/sendMessage"
-        sent_ids: list[str] = []
 
-        for index, chunk in enumerate(chunks):
+        async def send_chunk(index: int, chunk: str) -> str | None:
             body: dict[str, Any] = {
                 "chat_id": message.channel_id or message.group_id,
                 "text": chunk,
@@ -242,7 +241,10 @@ class TelegramAdapter(BasePlatformAdapter):
                     )
                 result = response.body.get("result")
                 if isinstance(result, dict) and "message_id" in result:
-                    sent_ids.append(str(result["message_id"]))
+                    return str(result["message_id"])
+            return None
+
+        sent_ids = await self._deliver_chunks(message.delivery_id, chunks, send_chunk)
 
         return DeliveryReceipt(
             platform="telegram",

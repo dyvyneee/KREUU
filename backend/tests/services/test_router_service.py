@@ -271,6 +271,7 @@ def test_cross_platform_and_cross_group_isolation_end_to_end():
 
 def test_delivery_retries_on_http_429_and_succeeds():
     env = _make_stack()
+    router = env["router"]
     env["dc_http"].responses = [
         HTTPResponse(429, {"retry_after": 0.0}, headers={"Retry-After": "0"}),
         HTTPResponse(503, {"message": "temporary outage"}),

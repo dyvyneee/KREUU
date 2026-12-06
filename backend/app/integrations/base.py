@@ -7,6 +7,8 @@ import json as json_lib
 import re
 import urllib.error
 import urllib.request
+from collections import OrderedDict
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any, Mapping
 
@@ -270,6 +272,35 @@ class BasePlatformAdapter:
     ) -> None:
         self._http: HTTPClientProtocol = http_client or DefaultAsyncHTTPClient()
         self._request_timeout = request_timeout
+        # delivery_id -> external IDs of chunks already delivered for that reply.
+        self._delivery_progress: OrderedDict[str, list[str]] = OrderedDict()
+        self._max_tracked_deliveries = 1000
+
+    async def _deliver_chunks(
+        self,
+        delivery_id: str,
+        chunks: list[str],
+        send_chunk: Callable[[int, str], Awaitable[str | None]],
+    ) -> list[str]:
+        """Send `chunks` in order, resuming after the last chunk already delivered.
+
+        If chunk N fails, the router retries the whole `send_message` call with the
+        same `delivery_id`; chunks 0..N-1 are skipped instead of being posted again.
+        Returns the external message IDs of every delivered chunk.
+        """
+        progress = self._delivery_progress.get(delivery_id)
+        if progress is None:
+            progress = []
+            self._delivery_progress[delivery_id] = progress
+            while len(self._delivery_progress) > self._max_tracked_deliveries:
+                self._delivery_progress.popitem(last=False)
+
+        for index in range(len(progress), len(chunks)):
+            external_id = await send_chunk(index, chunks[index])
+            progress.append(external_id or "")
+
+        self._delivery_progress.pop(delivery_id, None)
+        return [external_id for external_id in progress if external_id]
 
     async def _post_json_checked(
         self,

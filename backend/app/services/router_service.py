@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator, Mapping
 
@@ -71,6 +72,10 @@ class MessageRouterService:
         self._timeouts = timeouts or TimeoutConfig()
         self._recent_context_limit = recent_context_limit
         self._fallback_locks: dict[str, asyncio.Lock] = {}
+        # Messages recorded as context without triggering KREUU, so a later
+        # mention-copy of the same message (Slack `app_mention`) can still reply.
+        self._untriggered: OrderedDict[str, None] = OrderedDict()
+        self._max_untriggered = 2000
 
     def get_adapter(self, platform: Platform) -> PlatformAdapterProtocol:
         adapter = self._adapters.get(platform)
@@ -159,128 +164,186 @@ class MessageRouterService:
             )
 
         async with self._group_lock(inbound.platform, inbound.group_id):
+            untriggered_key = f"{thread_id}|{inbound.message_id}"
             is_new = await self._store.mark_processed_if_new(
                 inbound.platform,
                 inbound.group_id,
                 inbound.message_id,
             )
+            upgraded_to_mention = False
             if not is_new:
-                return RoutingResult(
-                    status="ignored_duplicate",
-                    platform=inbound.platform,
-                    group_id=inbound.group_id,
-                    thread_id=thread_id,
-                    reason=f"duplicate message_id {inbound.message_id!r}",
-                )
-
-            chat_message = inbound.to_chat_message()
-
-            # Build relevance-aware context (relevant older history + recent window)
-            # BEFORE appending the trigger so KREUU Core doesn't see duplicates.
-            recent_messages = await self._context.build_context(
-                inbound.platform,
-                inbound.group_id,
-                query_text=inbound.text,
-            )
-
-            can_record = await self._permissions.can_record_context(
-                inbound.platform,
-                inbound.group_id,
-                inbound.sender_id,
-            )
-            if can_record:
-                if isinstance(self._store, InMemoryConversationStore):
-                    await self._store.append_message(
-                        inbound.platform,
-                        inbound.group_id,
-                        chat_message,
-                        message_id=inbound.message_id,
-                    )
+                # Slack can deliver the same post twice: first as a plain `message`
+                # event (not recognised as a mention) and then as `app_mention`.
+                # If the first copy was only recorded as context, let the mention
+                # copy trigger a reply instead of discarding it as a duplicate.
+                if inbound.is_mention and untriggered_key in self._untriggered:
+                    self._untriggered.pop(untriggered_key, None)
+                    upgraded_to_mention = True
                 else:
-                    await self._store.append_message(
-                        inbound.platform,
-                        inbound.group_id,
-                        chat_message,
+                    return RoutingResult(
+                        status="ignored_duplicate",
+                        platform=inbound.platform,
+                        group_id=inbound.group_id,
+                        thread_id=thread_id,
+                        reason=f"duplicate message_id {inbound.message_id!r}",
                     )
 
-            if not inbound.is_mention:
-                return RoutingResult(
-                    status="ignored_not_triggered",
-                    platform=inbound.platform,
-                    group_id=inbound.group_id,
+            try:
+                return await self._process_message(
+                    inbound,
+                    adapter=adapter,
                     thread_id=thread_id,
-                    reason="message recorded as group context; KREUU was not mentioned",
+                    untriggered_key=untriggered_key,
+                    already_recorded=upgraded_to_mention,
                 )
-
-            allowed = await self._permissions.can_respond(
-                inbound.platform,
-                inbound.group_id,
-                inbound.sender_id,
-            )
-            if not allowed:
-                logger.info(
-                    "Permission denied for %s group=%s sender=%s",
+            except BaseException:
+                # Release the message so the platform's redelivery is retried rather
+                # than silently dropped as a duplicate.
+                await self._store.forget_processed(
                     inbound.platform,
                     inbound.group_id,
-                    inbound.sender_id,
+                    inbound.message_id,
                 )
-                return RoutingResult(
-                    status="denied_permission",
-                    platform=inbound.platform,
-                    group_id=inbound.group_id,
-                    thread_id=thread_id,
-                    reason="KREUU is disabled or sender is blocked in this group",
-                )
+                if upgraded_to_mention:
+                    self._remember_untriggered(untriggered_key)
+                raise
 
-            core_request = CoreRequest(
-                platform=inbound.platform,
-                group_id=inbound.group_id,
-                message=chat_message,
-                recent_messages=recent_messages,
-            )
+    def _remember_untriggered(self, key: str) -> None:
+        self._untriggered[key] = None
+        self._untriggered.move_to_end(key)
+        while len(self._untriggered) > self._max_untriggered:
+            self._untriggered.popitem(last=False)
 
-            core_response = await execute_with_retry(
-                f"kreuu_core:{thread_id}",
-                lambda: self._core.handle(core_request),
-                policy=self._core_retry,
-                timeout_seconds=self._timeouts.ai_core_seconds,
-            )
+    async def _process_message(
+        self,
+        inbound: InboundMessage,
+        *,
+        adapter: PlatformAdapterProtocol,
+        thread_id: str,
+        untriggered_key: str,
+        already_recorded: bool,
+    ) -> RoutingResult:
+        """Record context and, if KREUU was triggered, generate and deliver a reply.
 
-            outbound = OutboundMessage(
-                platform=inbound.platform,
-                group_id=inbound.group_id,
-                channel_id=inbound.channel_id or inbound.group_id,
-                text=core_response.reply,
-                reply_to_message_id=inbound.reply_to_message_id or inbound.message_id,
-                metadata=dict(inbound.metadata),
-            )
+        Must be called while holding the group lock.
+        """
+        chat_message = inbound.to_chat_message()
 
-            receipt = await execute_with_retry(
-                f"deliver:{inbound.platform}:{inbound.group_id}",
-                lambda: adapter.send_message(outbound),
-                policy=self._delivery_retry,
-                timeout_seconds=self._timeouts.adapter_delivery_seconds,
-            )
+        # Build relevance-aware context (relevant older history + recent window)
+        # BEFORE appending the trigger so KREUU Core doesn't see duplicates.
+        recent_messages = await self._context.build_context(
+            inbound.platform,
+            inbound.group_id,
+            query_text=inbound.text,
+        )
+        if already_recorded:
+            # The trigger was stored earlier as plain context; drop it from the
+            # context window so Core doesn't see it twice.
+            recent_messages = [
+                m
+                for m in recent_messages
+                if not (m.sender_id == chat_message.sender_id and m.text == chat_message.text)
+            ]
 
-            if can_record:
-                bot_reply = ChatMessage(
-                    sender_id="kreuu",
-                    sender_name="KREUU",
-                    text=core_response.reply,
-                    is_bot=True,
-                )
+        can_record = await self._permissions.can_record_context(
+            inbound.platform,
+            inbound.group_id,
+            inbound.sender_id,
+        )
+        if can_record and not already_recorded:
+            if isinstance(self._store, InMemoryConversationStore):
                 await self._store.append_message(
                     inbound.platform,
                     inbound.group_id,
-                    bot_reply,
+                    chat_message,
+                    message_id=inbound.message_id,
+                )
+            else:
+                await self._store.append_message(
+                    inbound.platform,
+                    inbound.group_id,
+                    chat_message,
                 )
 
+        if not inbound.is_mention:
+            self._remember_untriggered(untriggered_key)
             return RoutingResult(
-                status="replied",
+                status="ignored_not_triggered",
                 platform=inbound.platform,
                 group_id=inbound.group_id,
-                thread_id=core_response.thread_id,
-                reply=core_response.reply,
-                model=core_response.model,
-                delivery=receipt,
+                thread_id=thread_id,
+                reason="message recorded as group context; KREUU was not mentioned",
             )
+
+        allowed = await self._permissions.can_respond(
+            inbound.platform,
+            inbound.group_id,
+            inbound.sender_id,
+        )
+        if not allowed:
+            logger.info(
+                "Permission denied for %s group=%s sender=%s",
+                inbound.platform,
+                inbound.group_id,
+                inbound.sender_id,
+            )
+            return RoutingResult(
+                status="denied_permission",
+                platform=inbound.platform,
+                group_id=inbound.group_id,
+                thread_id=thread_id,
+                reason="KREUU is disabled or sender is blocked in this group",
+            )
+
+        core_request = CoreRequest(
+            platform=inbound.platform,
+            group_id=inbound.group_id,
+            message=chat_message,
+            recent_messages=recent_messages,
+        )
+
+        core_response = await execute_with_retry(
+            f"kreuu_core:{thread_id}",
+            lambda: self._core.handle(core_request),
+            policy=self._core_retry,
+            timeout_seconds=self._timeouts.ai_core_seconds,
+        )
+
+        outbound = OutboundMessage(
+            platform=inbound.platform,
+            group_id=inbound.group_id,
+            channel_id=inbound.channel_id or inbound.group_id,
+            text=core_response.reply,
+            reply_to_message_id=inbound.reply_to_message_id or inbound.message_id,
+            metadata=dict(inbound.metadata),
+        )
+
+        receipt = await execute_with_retry(
+            f"deliver:{inbound.platform}:{inbound.group_id}",
+            lambda: adapter.send_message(outbound),
+            policy=self._delivery_retry,
+            timeout_seconds=self._timeouts.adapter_delivery_seconds,
+        )
+
+        if can_record:
+            bot_reply = ChatMessage(
+                sender_id="kreuu",
+                sender_name="KREUU",
+                text=core_response.reply,
+                is_bot=True,
+            )
+            await self._store.append_message(
+                inbound.platform,
+                inbound.group_id,
+                bot_reply,
+            )
+
+        return RoutingResult(
+            status="replied",
+            platform=inbound.platform,
+            group_id=inbound.group_id,
+            thread_id=core_response.thread_id,
+            reply=core_response.reply,
+            model=core_response.model,
+            delivery=receipt,
+        )

@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Mapping, Protocol, runtime_checkable
+from uuid import uuid4
 
 from pydantic import BaseModel, Field
 
@@ -89,6 +90,13 @@ class OutboundMessage(BaseModel):
     text: str
     reply_to_message_id: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
+    delivery_id: str = Field(
+        default_factory=lambda: uuid4().hex,
+        description=(
+            "Stable ID for this reply. Adapters use it to remember which chunks were "
+            "already delivered, so a retried send resumes instead of re-posting them."
+        ),
+    )
 
 
 class DeliveryReceipt(BaseModel):
@@ -180,13 +188,30 @@ class ConversationStoreProtocol(Protocol):
         """Return True if this message_id has not been seen before and mark it seen."""
         ...
 
+    async def forget_processed(
+        self,
+        platform: Platform,
+        group_id: str,
+        message_id: str,
+    ) -> None:
+        """Un-mark a message so a platform redelivery is processed again.
+
+        Called when handling a message fails part-way, so the retry that Telegram,
+        Slack, or Discord sends is not discarded as a duplicate.
+        """
+        ...
+
     async def append_message(
         self,
         platform: Platform,
         group_id: str,
         message: ChatMessage,
     ) -> None:
-        """Persist a message into the group's isolated history."""
+        """Persist a message into the group's isolated history.
+
+        Implementations must be idempotent per platform message ID so that a
+        redelivered message is not stored twice.
+        """
         ...
 
     async def get_recent_messages(

@@ -1,0 +1,6 @@
+# KREUU Connect (app/integrations/): install alongside requirements.txt
+#   pip install -r requirements.txt -r requirements-integrations.txt
+httpx==0.29.0        # async HTTP client for Telegram/Slack/Discord API calls
+PyNaCl==1.6.2        # Ed25519 verification of Discord interaction webhooks (required)
+slack-bolt==1.31.0   # Slack Bolt for Python (slack/bolt.py)
+discord.py==2.7.1    # Discord Gateway bot for channel messages (discord/bot.py)

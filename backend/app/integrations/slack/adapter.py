@@ -54,6 +54,27 @@ _IGNORED_SUBTYPES = frozenset(
 )
 
 
+_BROADCAST_MENTION_RE = re.compile(r"<!(channel|here|everyone|subteam\^[^>|]*)(\|[^>]*)?>", re.IGNORECASE)
+
+
+def neutralise_broadcast_mentions(text: str) -> str:
+    """Stop AI-generated text from notifying a whole channel or user group.
+
+    Slack only notifies for the special `<!channel>`, `<!here>`, `<!everyone>` and
+    `<!subteam^ID>` tokens; this rewrites them to plain `@channel`-style text so a
+    prompt-injected reply cannot mass-ping a workspace.
+    """
+
+    def _replace(match: re.Match[str]) -> str:
+        name = match.group(1)
+        if name.lower().startswith("subteam^"):
+            label = (match.group(2) or "").lstrip("|")
+            return label or "@group"
+        return f"@{name.lower()}"
+
+    return _BROADCAST_MENTION_RE.sub(_replace, text)
+
+
 class SlackAdapter(BasePlatformAdapter):
     """KREUU Connect adapter for Slack Events API & Web API."""
 
@@ -266,16 +287,15 @@ class SlackAdapter(BasePlatformAdapter):
                 retryable=False,
             )
 
-        chunks = chunk_message(message.text, self.max_message_length)
+        chunks = chunk_message(neutralise_broadcast_mentions(message.text), self.max_message_length)
         if not chunks:
             return DeliveryReceipt(platform="slack", group_id=message.group_id, chunks_sent=0)
 
         url = f"{self._api_base_url}/chat.postMessage"
         headers = {"Authorization": f"Bearer {self._bot_token}"}
         thread_ts = message.metadata.get("thread_ts") or message.reply_to_message_id
-        sent_ids: list[str] = []
 
-        for chunk in chunks:
+        async def send_chunk(_index: int, chunk: str) -> str | None:
             body: dict[str, Any] = {
                 "channel": message.channel_id,
                 "text": chunk,
@@ -300,7 +320,10 @@ class SlackAdapter(BasePlatformAdapter):
                         retryable=retryable,
                     )
                 if "ts" in response.body:
-                    sent_ids.append(str(response.body["ts"]))
+                    return str(response.body["ts"])
+            return None
+
+        sent_ids = await self._deliver_chunks(message.delivery_id, chunks, send_chunk)
 
         return DeliveryReceipt(
             platform="slack",
