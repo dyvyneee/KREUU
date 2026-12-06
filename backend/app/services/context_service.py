@@ -18,7 +18,6 @@ from __future__ import annotations
 import re
 
 from app.core.ai.contracts import ChatMessage, Platform
-from app.services.conversation_service import InMemoryConversationStore
 from app.services.interfaces import ConversationStoreProtocol
 
 _WORD_RE = re.compile(r"[A-Za-z0-9]{3,}")
@@ -85,9 +84,11 @@ class ContextManager:
 
         Returns messages oldest-first without duplicates, capped at `max_total_chars`.
         """
-        if isinstance(self._store, InMemoryConversationStore):
-            all_messages = await self._store.get_all_messages(platform, group_id)
-        else:
+        get_all = getattr(self._store, "get_all_messages", None)
+        if get_all is not None:
+            # Search the group's whole retained history (in-memory or Redis).
+            all_messages = await get_all(platform, group_id)
+        else:  # a minimal store without full-history access
             all_messages = await self._store.get_recent_messages(
                 platform,
                 group_id,

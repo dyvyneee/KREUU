@@ -10,6 +10,7 @@ These Protocols define the contracts between:
 
 from __future__ import annotations
 
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal, Mapping, Protocol, runtime_checkable
@@ -21,13 +22,24 @@ from app.core.ai.contracts import ChatMessage, CoreRequest, CoreResponse, Platfo
 
 RoutingStatus = Literal[
     "replied",
+    "accepted",
+    "updated",
+    "deleted",
     "ignored_bot",
     "ignored_duplicate",
     "ignored_not_triggered",
     "ignored_empty",
+    "ignored_unknown_message",
     "denied_permission",
+    "denied_action",
     "challenge",
 ]
+
+InboundEventType = Literal["message", "edit", "delete"]
+
+LockPurpose = Literal["state", "reply"]
+"""`state`: short critical sections (dedupe, history writes). `reply`: one AI
+reply at a time per group, held across the AI call and delivery."""
 
 
 class InboundMessage(BaseModel):
@@ -68,6 +80,14 @@ class InboundMessage(BaseModel):
     metadata: dict[str, Any] = Field(
         default_factory=dict,
         description="Optional adapter-specific delivery context (e.g. interaction token, thread_ts)",
+    )
+    event_type: InboundEventType = Field(
+        default="message",
+        description=(
+            "'message' for a new message; 'edit' when the sender changed an earlier "
+            "message (`message_id` is the edited message, `text` its new content); "
+            "'delete' when an earlier message was removed."
+        ),
     )
 
     def to_chat_message(self) -> ChatMessage:
@@ -149,6 +169,7 @@ class HTTPResponse:
         return 200 <= self.status_code < 300
 
 
+
 @runtime_checkable
 class HTTPClientProtocol(Protocol):
     """Async HTTP transport abstraction for external platform API calls."""
@@ -158,6 +179,15 @@ class HTTPClientProtocol(Protocol):
         url: str,
         *,
         json: dict[str, Any],
+        headers: Mapping[str, str] | None = None,
+        timeout: float = 10.0,
+    ) -> HTTPResponse: ...
+
+    async def get_json(
+        self,
+        url: str,
+        *,
+        params: Mapping[str, str] | None = None,
         headers: Mapping[str, str] | None = None,
         timeout: float = 10.0,
     ) -> HTTPResponse: ...
@@ -174,10 +204,21 @@ class AICoreProtocol(Protocol):
 class ConversationStoreProtocol(Protocol):
     """Per-group message history, deduplication, and concurrency lock contract.
 
-    Express provides an in-memory implementation (`InMemoryConversationStore`)
-    for immediate use and tests; Beryl/Tee can drop in a Redis/PostgreSQL
-    implementation adhering to this exact protocol without changing the router.
+    Implementations: `InMemoryConversationStore` (single process, tests) and
+    `RedisConversationStore` (shared across API processes and Celery workers).
+    A PostgreSQL implementation can be added behind this same protocol once the
+    message models land, without changing the router.
     """
+
+    def lock(
+        self,
+        platform: Platform,
+        group_id: str,
+        *,
+        purpose: LockPurpose,
+    ) -> AbstractAsyncContextManager[Any]:
+        """Return a per-group lock (`async with store.lock(...)`) for `purpose`."""
+        ...
 
     async def mark_processed_if_new(
         self,
@@ -206,12 +247,32 @@ class ConversationStoreProtocol(Protocol):
         platform: Platform,
         group_id: str,
         message: ChatMessage,
+        *,
+        message_id: str | None = None,
     ) -> None:
         """Persist a message into the group's isolated history.
 
-        Implementations must be idempotent per platform message ID so that a
-        redelivered message is not stored twice.
+        Idempotent per `message_id`, so a redelivered message is stored once.
         """
+        ...
+
+    async def edit_message(
+        self,
+        platform: Platform,
+        group_id: str,
+        message_id: str,
+        new_text: str,
+    ) -> bool:
+        """Replace a stored message's text. Returns False if it isn't stored."""
+        ...
+
+    async def delete_message(
+        self,
+        platform: Platform,
+        group_id: str,
+        message_id: str,
+    ) -> bool:
+        """Remove a message from all future AI context. Returns False if not stored."""
         ...
 
     async def get_recent_messages(
@@ -221,13 +282,24 @@ class ConversationStoreProtocol(Protocol):
         *,
         limit: int = 20,
     ) -> list[ChatMessage]:
-        """Return up to `limit` recent messages for this group, oldest first."""
+        """Return up to `limit` recent non-deleted messages, oldest first."""
+        ...
+
+    async def get_all_messages(
+        self,
+        platform: Platform,
+        group_id: str,
+    ) -> list[ChatMessage]:
+        """Return every retained non-deleted message for this group, oldest first.
+
+        Used by `ContextManager` to find relevant older discussion.
+        """
         ...
 
 
 @runtime_checkable
 class PermissionServiceProtocol(Protocol):
-    """Controls whether KREUU may store context or respond in a given group."""
+    """Controls whether KREUU may store context, respond, or act in a given group."""
 
     async def can_record_context(
         self,
@@ -241,6 +313,14 @@ class PermissionServiceProtocol(Protocol):
         platform: Platform,
         group_id: str,
         sender_id: str,
+    ) -> bool: ...
+
+    async def can_perform_action(
+        self,
+        platform: Platform,
+        group_id: str,
+        sender_id: str,
+        action: str,
     ) -> bool: ...
 
 
@@ -265,7 +345,13 @@ class AuthServiceProtocol(Protocol):
 
 @runtime_checkable
 class PlatformAdapterProtocol(Protocol):
-    """Contract implemented by every KREUU Connect messaging adapter."""
+    """Contract implemented by every KREUU Connect messaging adapter.
+
+    Adapters may also define an optional
+    `async def enrich_inbound(self, message: InboundMessage) -> InboundMessage`
+    to fill in details that need an API call (e.g. Slack display names). The
+    router calls it when present and keeps the original message if it fails.
+    """
 
     platform: Platform
     max_message_length: int
@@ -286,3 +372,14 @@ class PlatformAdapterProtocol(Protocol):
     async def send_message(self, message: OutboundMessage) -> DeliveryReceipt:
         """Deliver a (possibly chunked) outbound message back to the platform."""
         ...
+
+
+@runtime_checkable
+class MessageDispatcherProtocol(Protocol):
+    """Hands a normalised message to whatever runs `MessageRouterService`.
+
+    `InProcessDispatcher` runs it in the API process after the webhook response
+    is sent; `CeleryDispatcher` queues it for a Celery worker.
+    """
+
+    async def dispatch(self, message: InboundMessage) -> None: ...

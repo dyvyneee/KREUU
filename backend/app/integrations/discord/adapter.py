@@ -21,7 +21,7 @@ from __future__ import annotations
 import os
 import re
 from datetime import datetime, timezone
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Literal, Mapping
 
 from app.integrations.base import (
     BasePlatformAdapter,
@@ -77,6 +77,10 @@ def _default_ed25519_verify(public_key_bytes: bytes, signature_bytes: bytes, mes
             "Discord Ed25519 verification requires 'PyNaCl' or 'cryptography' to be installed",
             platform="discord",
         ) from exc
+
+
+# "@kreuu" typed as plain text; whole handle only (not "@kreuu_fans").
+_KREUU_HANDLE_RE = re.compile(r"(?<![\w.@])@kreuu(?![\w@])", re.IGNORECASE)
 
 
 class DiscordAdapter(BasePlatformAdapter):
@@ -162,6 +166,10 @@ class DiscordAdapter(BasePlatformAdapter):
         # Case 2: Discord Gateway dispatch envelope {"t": "MESSAGE_CREATE", "d": {...}}
         if payload.get("t") == "MESSAGE_CREATE" and isinstance(payload.get("d"), Mapping):
             return self._parse_message_create(payload["d"])
+        if payload.get("t") == "MESSAGE_UPDATE" and isinstance(payload.get("d"), Mapping):
+            return self._parse_message_change(payload["d"], event_type="edit")
+        if payload.get("t") == "MESSAGE_DELETE" and isinstance(payload.get("d"), Mapping):
+            return self._parse_message_change(payload["d"], event_type="delete")
 
         # Case 3: Direct Discord Message object forwarded from a bot listener
         if "author" in payload and "channel_id" in payload:
@@ -261,10 +269,56 @@ class DiscordAdapter(BasePlatformAdapter):
             for option in options:
                 if isinstance(option, Mapping) and "value" in option:
                     parts.append(str(option["value"]).strip())
-            joined = " ".join(p for p in parts if p)
-            if joined:
-                return joined
-        return str(data.get("name") or "").strip()
+            return " ".join(p for p in parts if p)
+        # No options: the command name ("kreuu") is not a request.
+        return ""
+
+    def _group_id(self, message: Mapping[str, Any]) -> tuple[str, str]:
+        channel_raw = message.get("channel_id")
+        if not channel_raw:
+            raise NormalisationError("Discord message missing channel_id", platform=self.platform)
+        channel_id = sanitise_group_segment(str(channel_raw), platform=self.platform, field_name="channel_id")
+        guild_raw = message.get("guild_id")
+        if guild_raw:
+            guild_id = sanitise_group_segment(str(guild_raw), platform=self.platform, field_name="guild_id")
+            return channel_id, f"{guild_id}-{channel_id}"
+        return channel_id, f"dm-{channel_id}"
+
+    def _parse_message_change(
+        self,
+        message: Mapping[str, Any],
+        *,
+        event_type: Literal["edit", "delete"],
+    ) -> WebhookOutcome:
+        """Gateway MESSAGE_UPDATE / MESSAGE_DELETE -> history edit/delete event."""
+        message_id = str(message.get("id") or "")
+        if not message_id:
+            return WebhookOutcome(ignored_reason=f"Discord {event_type} event has no message id")
+        channel_id, group_id = self._group_id(message)
+        author = message.get("author") if isinstance(message.get("author"), Mapping) else {}
+        sender_id = str(author.get("id") or "unknown")
+        text = ""
+        if event_type == "edit":
+            raw = message.get("content")
+            if not isinstance(raw, str):
+                # Embed/attachment-only updates carry no new text.
+                return WebhookOutcome(ignored_reason="Discord message update without content")
+            if author.get("bot") or (self._bot_user_id and sender_id == self._bot_user_id):
+                return WebhookOutcome(ignored_reason="ignored edit of a bot message")
+            text = self._strip_trigger(raw)
+        return WebhookOutcome(
+            message=InboundMessage(
+                platform="discord",
+                event_type=event_type,
+                group_id=group_id,
+                channel_id=channel_id,
+                message_id=message_id,
+                sender_id=sender_id,
+                sender_name=str(author.get("username") or sender_id),
+                text=text,
+                raw_text=str(message.get("content") or ""),
+            )
+        )
 
     def _parse_message_create(self, message: Mapping[str, Any]) -> WebhookOutcome:
         raw_text = message.get("content")
@@ -313,9 +367,8 @@ class DiscordAdapter(BasePlatformAdapter):
 
         sent_at = self._parse_iso_timestamp(message.get("timestamp"))
         is_mention = self._is_message_triggered(message, raw_text, is_dm=guild_raw is None)
+        # A bare mention leaves empty text; the router replies with usage help.
         cleaned_text = self._strip_trigger(raw_text) if is_mention else raw_text.strip()
-        if not cleaned_text:
-            cleaned_text = raw_text.strip()
 
         inbound = InboundMessage(
             platform="discord",
@@ -371,15 +424,13 @@ class DiscordAdapter(BasePlatformAdapter):
                 ):
                     return True
 
-        if "@kreuu" in text.lower():
-            return True
-        return False
+        return bool(_KREUU_HANDLE_RE.search(text))
 
     def _strip_trigger(self, text: str) -> str:
         cleaned = text.strip()
         if self._bot_user_id:
             cleaned = re.sub(rf"<@!?{re.escape(self._bot_user_id)}>", "", cleaned)
-        cleaned = re.sub(r"@kreuu\b", "", cleaned, flags=re.IGNORECASE)
+        cleaned = _KREUU_HANDLE_RE.sub("", cleaned)
         return re.sub(r"\s{2,}", " ", cleaned).strip()
 
     async def send_message(self, message: OutboundMessage) -> DeliveryReceipt:

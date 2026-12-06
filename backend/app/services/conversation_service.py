@@ -18,6 +18,7 @@ from typing import Iterable
 
 from app.core.ai.contracts import ChatMessage, Platform
 from app.core.langgraph.isolation import make_thread_id
+from app.services.interfaces import LockPurpose
 
 DEFAULT_ALLOWED_ACTIONS: frozenset[str] = frozenset(
     {"chat", "summarise", "research", "brainstorm", "extract_actions"}
@@ -32,11 +33,8 @@ class ConversationGroup:
     group_id: str
     thread_id: str
     title: str = ""
-    is_private: bool = False
-    ai_enabled: bool = True
     members: set[str] = field(default_factory=set)
     admins: set[str] = field(default_factory=set)
-    allowed_actions: set[str] = field(default_factory=lambda: set(DEFAULT_ALLOWED_ACTIONS))
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
 
@@ -69,17 +67,31 @@ class InMemoryConversationStore:
         self._groups: dict[str, ConversationGroup] = {}
         self._history: dict[str, deque[StoredMessage]] = {}
         self._seen_ids: dict[str, OrderedDict[str, None]] = {}
-        self._locks: dict[str, asyncio.Lock] = {}
+        self._locks: dict[tuple[str, str], asyncio.Lock] = {}
         self._seq: int = 0
 
-    def get_group_lock(self, platform: Platform, group_id: str) -> asyncio.Lock:
-        """Return the per-group `asyncio.Lock` to serialise concurrent turns."""
-        key = make_thread_id(platform, group_id)
+    def lock(
+        self,
+        platform: Platform,
+        group_id: str,
+        *,
+        purpose: LockPurpose = "state",
+    ) -> asyncio.Lock:
+        """Return the per-group lock for `purpose` (use as `async with`).
+
+        Process-local: only serialises work inside this Python process. Use
+        `RedisConversationStore` when several API processes or Celery workers run.
+        """
+        key = (make_thread_id(platform, group_id), purpose)
         lock = self._locks.get(key)
         if lock is None:
             lock = asyncio.Lock()
             self._locks[key] = lock
         return lock
+
+    def get_group_lock(self, platform: Platform, group_id: str) -> asyncio.Lock:
+        """Backward-compatible alias for the group's short `state` lock."""
+        return self.lock(platform, group_id, purpose="state")
 
     async def get_or_create_group(
         self,
@@ -87,7 +99,6 @@ class InMemoryConversationStore:
         group_id: str,
         *,
         title: str = "",
-        is_private: bool = False,
     ) -> ConversationGroup:
         key = make_thread_id(platform, group_id)
         group = self._groups.get(key)
@@ -97,7 +108,6 @@ class InMemoryConversationStore:
                 group_id=group_id,
                 thread_id=key,
                 title=title or group_id,
-                is_private=is_private,
             )
             self._groups[key] = group
         return group
@@ -281,6 +291,11 @@ class GroupPermissionService:
       trigger AI in a private group).
     - Per-group action allowlists (`chat`, `summarise`, `research`, `admin`, etc.).
     - Group admin role management and sender blocklists.
+
+    This service is the single owner of permission data (AI toggle, private
+    membership, action allowlists, blocklist). Admin roles may also come from the
+    Conversation Manager: pass `group_registry` (an `InMemoryConversationStore`)
+    and anyone recorded there with `add_member(..., is_admin=True)` is an admin.
     """
 
     def __init__(
@@ -290,7 +305,9 @@ class GroupPermissionService:
         enabled_groups: Iterable[tuple[Platform, str]] = (),
         disabled_groups: Iterable[tuple[Platform, str]] = (),
         blocked_senders: Iterable[tuple[Platform, str]] = (),
+        group_registry: InMemoryConversationStore | None = None,
     ) -> None:
+        self._registry = group_registry
         self._default_enabled = default_enabled
         self._enabled: set[str] = {
             make_thread_id(platform, group_id) for platform, group_id in enabled_groups
@@ -334,9 +351,14 @@ class GroupPermissionService:
         key = make_thread_id(platform, group_id)
         self._group_admins.setdefault(key, set()).add(sender_id)
 
-    def is_group_admin(self, platform: Platform, group_id: str, sender_id: str) -> bool:
+    async def is_group_admin(self, platform: Platform, group_id: str, sender_id: str) -> bool:
         key = make_thread_id(platform, group_id)
-        return sender_id in self._group_admins.get(key, set())
+        if sender_id in self._group_admins.get(key, set()):
+            return True
+        if self._registry is not None:
+            group = await self._registry.get_group(platform, group_id)
+            return group is not None and sender_id in group.admins
+        return False
 
     def set_allowed_actions(
         self,
@@ -408,7 +430,7 @@ class GroupPermissionService:
             return False
         normalised = action.strip().lower()
         if normalised == "admin":
-            return self.is_group_admin(platform, group_id, sender_id)
+            return await self.is_group_admin(platform, group_id, sender_id)
         key = make_thread_id(platform, group_id)
         allowed = self._group_actions.get(key, DEFAULT_ALLOWED_ACTIONS)
         return normalised in allowed

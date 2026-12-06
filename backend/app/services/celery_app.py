@@ -6,7 +6,7 @@ celery_app = Celery(
     "kreuu",
     broker=REDIS_URL,
     backend=REDIS_URL,
-    include=["app.services.tasks"],
+    include=["app.services.tasks", "app.services.messaging_tasks"],
 )
 celery_app.conf.update(
     task_serializer="json",

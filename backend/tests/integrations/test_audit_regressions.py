@@ -264,7 +264,8 @@ def test_neutralise_broadcast_mentions_keeps_normal_text():
 def test_unexpected_core_error_returns_json_500():
     tg = _telegram()
     handler = WebhookHandler(
-        MessageRouterService(core=_StubCore(failures=1, exc=ValueError("bad output")), adapters={"telegram": tg})
+        MessageRouterService(core=_StubCore(failures=1, exc=ValueError("bad output")), adapters={"telegram": tg}),
+        process_in_background=False,
     )
     res = run(
         handler.handle(

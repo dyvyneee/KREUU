@@ -75,6 +75,31 @@ class DiscordBotBridge:
             return None
         return await self._router.route_message(outcome.message)
 
+    async def handle_raw_edit(self, data: dict[str, Any]) -> RoutingResult | None:
+        """Apply a Gateway MESSAGE_UPDATE (`RawMessageUpdateEvent.data`) to history."""
+        return await self._route_envelope({"t": "MESSAGE_UPDATE", "d": data})
+
+    async def handle_raw_delete(
+        self,
+        *,
+        message_id: Any,
+        channel_id: Any,
+        guild_id: Any = None,
+    ) -> RoutingResult | None:
+        """Apply a Gateway MESSAGE_DELETE to history."""
+        data = {
+            "id": str(message_id),
+            "channel_id": str(channel_id),
+            "guild_id": str(guild_id) if guild_id else None,
+        }
+        return await self._route_envelope({"t": "MESSAGE_DELETE", "d": data})
+
+    async def _route_envelope(self, envelope: dict[str, Any]) -> RoutingResult | None:
+        outcome = self._adapter.parse_webhook(envelope)
+        if outcome.message is None:
+            return None
+        return await self._router.route_message(outcome.message)
+
 
 def create_discord_client(
     *,
@@ -99,5 +124,18 @@ def create_discord_client(
     @client.event
     async def on_message(message: Any) -> None:
         await bridge.handle_discord_message(message)
+
+    # Raw events fire even when the message isn't in discord.py's cache.
+    @client.event
+    async def on_raw_message_edit(payload: Any) -> None:
+        await bridge.handle_raw_edit(dict(payload.data))
+
+    @client.event
+    async def on_raw_message_delete(payload: Any) -> None:
+        await bridge.handle_raw_delete(
+            message_id=payload.message_id,
+            channel_id=payload.channel_id,
+            guild_id=payload.guild_id,
+        )
 
     return client

@@ -1,22 +1,28 @@
 """Unified Webhook Handler for KREUU Connect (PDF 2, Section 2.2).
 
 Receives raw HTTP webhook requests from Telegram, Slack, and Discord, parses
-JSON safely, enforces webhook signature verification, supports optional
-background dispatch (e.g. Discord's 3-second deferred interaction requirement),
-and maps every outcome/error to a clean HTTP status + JSON body so Uncle T's
-FastAPI routes in `app/api/` stay thin and consistent.
+JSON safely, enforces webhook signature verification, answers platform
+handshakes, and acknowledges real messages immediately while the AI reply is
+produced in the background (in-process or by a Celery worker, see
+`app.services.dispatch`). Every outcome/error maps to a clean HTTP status + JSON
+body so Uncle T's FastAPI routes in `app/api/` stay thin and consistent.
 """
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Mapping
+from typing import Any, Mapping
 
 from app.core.ai.contracts import Platform
-from app.core.langgraph.isolation import InvalidGroupError
+from app.core.langgraph.isolation import InvalidGroupError, make_thread_id
+from app.services.dispatch import (
+    FAILURE_REPLY_TEXT,
+    BackgroundJob,
+    BackgroundTaskScheduler,
+    InProcessDispatcher,
+)
 from app.services.exceptions import (
     DeliveryError,
     KreuuServiceError,
@@ -27,19 +33,29 @@ from app.services.exceptions import (
     UpstreamTimeoutError,
     WebhookVerificationError,
 )
-from app.services.interfaces import InboundMessage, OutboundMessage, RoutingResult
+from app.services.interfaces import InboundMessage, MessageDispatcherProtocol
 from app.services.router_service import MessageRouterService
 
 logger = logging.getLogger(__name__)
 
-BackgroundJob = Callable[[], Awaitable[Any]]
-"""A zero-argument async function, e.g. what FastAPI's `BackgroundTasks.add_task` accepts."""
+__all__ = [
+    "BackgroundJob",
+    "BackgroundTaskScheduler",
+    "DISCORD_DEFERRED_FAILURE_TEXT",
+    "WebhookHTTPResult",
+    "WebhookHandler",
+]
 
-BackgroundTaskScheduler = Callable[[BackgroundJob], None]
+DISCORD_DEFERRED_FAILURE_TEXT = FAILURE_REPLY_TEXT
 
-DISCORD_DEFERRED_FAILURE_TEXT = (
-    "Sorry, KREUU couldn't finish that request. Please try again in a moment."
-)
+DISCORD_EMPTY_COMMAND_RESPONSE: dict[str, Any] = {
+    "type": 4,  # CHANNEL_MESSAGE_WITH_SOURCE
+    "data": {
+        "content": "Ask me something, e.g. `/kreuu prompt: summarise today`.",
+        "flags": 64,  # EPHEMERAL
+        "allowed_mentions": {"parse": []},
+    },
+}
 
 
 @dataclass(frozen=True)
@@ -50,19 +66,38 @@ class WebhookHTTPResult:
     body: dict[str, Any]
 
 
+def _error(status_code: int, code: str, detail: str, **extra: Any) -> WebhookHTTPResult:
+    return WebhookHTTPResult(status_code=status_code, body={"error": code, "detail": detail, **extra})
+
+
 class WebhookHandler:
-    """Single KREUU Connect entry point for incoming external platform webhooks."""
+    """Single KREUU Connect entry point for incoming external platform webhooks.
+
+    By default every routable message is acknowledged at once
+    (`{"status": "accepted"}`, or `{"type": 5}` for Discord slash commands) and
+    handed to `dispatcher`. Without a dispatcher, an `InProcessDispatcher` runs
+    the work in this process, using `schedule_background` (FastAPI's
+    `BackgroundTasks.add_task`) when given, else an asyncio task. Pass
+    `dispatcher=CeleryDispatcher()` to queue work for Celery workers.
+
+    `process_in_background=False` routes inline and returns the full
+    `RoutingResult`; use it only in tests or local debugging, because slow AI
+    replies would then exceed the platforms' webhook timeouts.
+    """
 
     def __init__(
         self,
         router_service: MessageRouterService,
         *,
         verify_signatures: bool = True,
+        dispatcher: MessageDispatcherProtocol | None = None,
+        process_in_background: bool = True,
     ) -> None:
         self._router = router_service
         self._verify = verify_signatures
-        # Strong references to fire-and-forget tasks so they aren't garbage collected.
-        self._background_tasks: set[asyncio.Task[Any]] = set()
+        self._dispatcher = dispatcher
+        self._in_process = InProcessDispatcher(router_service)
+        self._background = process_in_background
 
     async def handle(
         self,
@@ -75,13 +110,8 @@ class WebhookHandler:
     ) -> WebhookHTTPResult:
         """Process one raw HTTP webhook from `platform` and return an HTTP status + JSON body.
 
-        Discord slash commands must be acknowledged within 3 seconds and the reply
-        can only be posted as a followup *after* that acknowledgement, so they are
-        always deferred (`{"type": 5}`) and answered in the background. Pass
-        `schedule_background=background_tasks.add_task` from FastAPI to run the job
-        after the response is sent; otherwise an `asyncio` task is used.
-        `defer_discord_interactions=False` is only for tests that need the
-        synchronous path.
+        `defer_discord_interactions=False` routes Discord slash commands inline
+        (tests only); other messages follow `process_in_background`.
         """
         try:
             return await self._handle(
@@ -93,13 +123,7 @@ class WebhookHandler:
             )
         except Exception:
             logger.exception("Unhandled error while processing %s webhook", platform)
-            return WebhookHTTPResult(
-                status_code=500,
-                body={
-                    "error": "internal_error",
-                    "detail": "KREUU could not process this webhook",
-                },
-            )
+            return _error(500, "internal_error", "KREUU could not process this webhook")
 
     async def _handle(
         self,
@@ -112,176 +136,105 @@ class WebhookHandler:
     ) -> WebhookHTTPResult:
         normalised_platform = platform.strip().lower()
         if normalised_platform not in {"telegram", "slack", "discord"}:
-            return WebhookHTTPResult(
-                status_code=404,
-                body={
-                    "error": "unsupported_platform",
-                    "detail": f"Unsupported messaging platform: {platform!r}",
-                },
-            )
+            return _error(404, "unsupported_platform", f"Unsupported messaging platform: {platform!r}")
 
         typed_platform: Platform = normalised_platform  # type: ignore[assignment]
 
         try:
             adapter = self._router.get_adapter(typed_platform)
         except UnsupportedPlatformError as exc:
-            return WebhookHTTPResult(
-                status_code=404,
-                body={"error": exc.code, "detail": exc.message},
-            )
+            return _error(404, exc.code, exc.message)
 
         if self._verify:
             try:
                 adapter.verify_webhook(headers=headers, raw_body=raw_body)
             except WebhookVerificationError as exc:
-                return WebhookHTTPResult(
-                    status_code=401,
-                    body={"error": exc.code, "detail": exc.message},
-                )
+                return _error(401, exc.code, exc.message)
 
         try:
             payload = json.loads(raw_body.decode("utf-8"))
         except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            return WebhookHTTPResult(
-                status_code=400,
-                body={"error": "invalid_json", "detail": f"Invalid JSON payload: {exc}"},
-            )
+            return _error(400, "invalid_json", f"Invalid JSON payload: {exc}")
 
         if not isinstance(payload, dict):
-            return WebhookHTTPResult(
-                status_code=400,
-                body={"error": "invalid_payload", "detail": "Webhook JSON body must be an object"},
-            )
+            return _error(400, "invalid_payload", "Webhook JSON body must be an object")
 
-        # Discord slash commands (`type == 2`): acknowledge within Discord's 3-second
-        # window with `{"type": 5}` and post the answer as a followup in the background.
-        if (
-            typed_platform == "discord"
-            and defer_discord_interactions
-            and payload.get("type") == 2
-        ):
-            try:
-                outcome = adapter.parse_webhook(payload)
-            except NormalisationError as exc:
-                return WebhookHTTPResult(
-                    status_code=400,
-                    body={"error": exc.code, "detail": exc.message},
-                )
+        try:
+            outcome = adapter.parse_webhook(payload)
+        except NormalisationError as exc:
+            return _error(400, exc.code, exc.message)
 
-            if outcome.message is not None:
-                inbound = outcome.message
+        if outcome.immediate_response is not None:
+            # Handshakes: Slack `url_verification`, Discord `PING`.
+            return WebhookHTTPResult(status_code=200, body=outcome.immediate_response)
 
-                async def job() -> RoutingResult | None:
-                    return await self._route_deferred_interaction(inbound)
+        is_discord_command = typed_platform == "discord" and payload.get("type") == 2
 
-                if schedule_background is not None:
-                    schedule_background(job)
-                else:
-                    task = asyncio.create_task(job())
-                    self._background_tasks.add(task)
-                    task.add_done_callback(self._background_tasks.discard)
-                return WebhookHTTPResult(
-                    status_code=200,
-                    body={"type": 5},  # DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE
-                )
-
-            # Nothing to answer (e.g. a command with no text): still acknowledge it.
+        if outcome.message is None:
+            if is_discord_command:
+                # Nothing to answer (a command with no text): still acknowledge it.
+                return WebhookHTTPResult(status_code=200, body=DISCORD_EMPTY_COMMAND_RESPONSE)
             return WebhookHTTPResult(
                 status_code=200,
-                body={
-                    "type": 4,  # CHANNEL_MESSAGE_WITH_SOURCE
-                    "data": {
-                        "content": "Ask me something, e.g. `/kreuu prompt: summarise today`.",
-                        "flags": 64,  # EPHEMERAL
-                        "allowed_mentions": {"parse": []},
-                    },
-                },
+                body={"status": "ignored", "reason": outcome.ignored_reason or "no routable message"},
             )
 
+        inbound = outcome.message
         try:
-            result = await self._router.handle_webhook(
-                typed_platform,
-                headers=headers,
-                raw_body=raw_body,
-                payload=payload,
-                verify_signature=False,  # already verified above
-            )
-        except NormalisationError as exc:
-            return WebhookHTTPResult(
-                status_code=400,
-                body={"error": exc.code, "detail": exc.message},
-            )
-        except PermissionDeniedError as exc:
-            return WebhookHTTPResult(
-                status_code=403,
-                body={"error": exc.code, "detail": exc.message},
-            )
-        except RateLimitError as exc:
-            return WebhookHTTPResult(
-                status_code=429,
-                body={
-                    "error": exc.code,
-                    "detail": exc.message,
-                    "retry_after": exc.retry_after,
-                },
-            )
-        except UpstreamTimeoutError as exc:
-            return WebhookHTTPResult(
-                status_code=504,
-                body={"error": exc.code, "detail": exc.message},
-            )
-        except DeliveryError as exc:
-            return WebhookHTTPResult(
-                status_code=502,
-                body={"error": exc.code, "detail": exc.message},
-            )
-
+            # Reject malformed group IDs now, while the platform can still see an error.
+            make_thread_id(inbound.platform, inbound.group_id)
         except InvalidGroupError as exc:
-            return WebhookHTTPResult(
-                status_code=400,
-                body={"error": "invalid_group", "detail": str(exc)},
+            return _error(400, "invalid_group", str(exc))
+
+        inline = not self._background or (is_discord_command and not defer_discord_interactions)
+        if inline:
+            return await self._route_inline(inbound)
+
+        dispatcher = self._dispatcher
+        if dispatcher is None:
+            dispatcher = (
+                self._in_process.with_scheduler(schedule_background)
+                if schedule_background is not None
+                else self._in_process
             )
-        except KreuuServiceError as exc:
-            status = 503 if exc.retryable else 500
-            return WebhookHTTPResult(
-                status_code=status,
-                body={"error": exc.code, "detail": exc.message},
-            )
-
-        if result.status == "challenge" and result.immediate_response is not None:
-            return WebhookHTTPResult(status_code=200, body=result.immediate_response)
-
-        return WebhookHTTPResult(status_code=200, body=result.model_dump(mode="json"))
-
-    async def _route_deferred_interaction(
-        self,
-        inbound: InboundMessage,
-    ) -> RoutingResult | None:
-        """Background job for a deferred Discord interaction.
-
-        Never raises: on failure it logs the error and replaces Discord's
-        "KREUU is thinking..." placeholder with a short apology so the user
-        isn't left waiting.
-        """
         try:
-            return await self._router.route_message(inbound)
+            await dispatcher.dispatch(inbound)
         except Exception:
-            logger.exception(
-                "Deferred Discord interaction failed for group=%s message=%s",
-                inbound.group_id,
-                inbound.message_id,
-            )
-            try:
-                adapter = self._router.get_adapter(inbound.platform)
-                await adapter.send_message(
-                    OutboundMessage(
-                        platform=inbound.platform,
-                        group_id=inbound.group_id,
-                        channel_id=inbound.channel_id or inbound.group_id,
-                        text=DISCORD_DEFERRED_FAILURE_TEXT,
-                        metadata=dict(inbound.metadata),
-                    )
-                )
-            except Exception:
-                logger.exception("Could not send Discord failure followup")
-            return None
+            # e.g. the Celery broker is unreachable: ask the platform to retry.
+            logger.exception("Could not dispatch %s message %s", typed_platform, inbound.message_id)
+            return _error(503, "dispatch_unavailable", "KREUU is temporarily unavailable")
+
+        if is_discord_command:
+            return WebhookHTTPResult(status_code=200, body={"type": 5})  # DEFERRED_CHANNEL_MESSAGE
+        return WebhookHTTPResult(
+            status_code=200,
+            body={
+                "status": "accepted",
+                "platform": inbound.platform,
+                "group_id": inbound.group_id,
+                "message_id": inbound.message_id,
+            },
+        )
+
+    async def drain_background(self) -> None:
+        """Wait for in-process background work started without a scheduler."""
+        await self._in_process.drain()
+
+    async def _route_inline(self, inbound: InboundMessage) -> WebhookHTTPResult:
+        try:
+            result = await self._router.route_message(inbound)
+        except NormalisationError as exc:
+            return _error(400, exc.code, exc.message)
+        except PermissionDeniedError as exc:
+            return _error(403, exc.code, exc.message)
+        except RateLimitError as exc:
+            return _error(429, exc.code, exc.message, retry_after=exc.retry_after)
+        except UpstreamTimeoutError as exc:
+            return _error(504, exc.code, exc.message)
+        except DeliveryError as exc:
+            return _error(502, exc.code, exc.message)
+        except InvalidGroupError as exc:
+            return _error(400, "invalid_group", str(exc))
+        except KreuuServiceError as exc:
+            return _error(503 if exc.retryable else 500, exc.code, exc.message)
+        return WebhookHTTPResult(status_code=200, body=result.model_dump(mode="json"))

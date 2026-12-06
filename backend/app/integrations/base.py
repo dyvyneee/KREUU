@@ -6,6 +6,7 @@ import asyncio
 import json as json_lib
 import re
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
@@ -162,6 +163,61 @@ class DefaultAsyncHTTPClient:
             headers=dict(resp.headers),
         )
 
+    async def get_json(
+        self,
+        url: str,
+        *,
+        params: Mapping[str, str] | None = None,
+        headers: Mapping[str, str] | None = None,
+        timeout: float = 10.0,
+    ) -> HTTPResponse:
+        try:
+            import httpx  # type: ignore[import-not-found]
+        except ImportError:
+            query = urllib.parse.urlencode(dict(params or {}))
+            full_url = f"{url}?{query}" if query else url
+            return await asyncio.to_thread(
+                self._get_json_stdlib, full_url, dict(headers or {}), timeout
+            )
+
+        try:
+            async with httpx.AsyncClient(timeout=timeout) as client:
+                resp = await client.get(url, params=dict(params or {}), headers=dict(headers or {}))
+        except httpx.TimeoutException as exc:
+            raise UpstreamTimeoutError(
+                f"HTTP GET to {url} timed out after {timeout}s",
+                operation=f"http_get:{url}",
+                timeout_seconds=timeout,
+            ) from exc
+        except httpx.HTTPError as exc:
+            raise ConnectionError(f"HTTP GET to {url} failed: {exc}") from exc
+
+        try:
+            parsed_body: dict[str, Any] | str | None = resp.json()
+        except ValueError:
+            parsed_body = resp.text
+        return HTTPResponse(status_code=resp.status_code, body=parsed_body, headers=dict(resp.headers))
+
+    @staticmethod
+    def _get_json_stdlib(url: str, headers: dict[str, str], timeout: float) -> HTTPResponse:
+        request = urllib.request.Request(url, headers=headers, method="GET")
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8", errors="replace")
+                status = resp.status
+                resp_headers = dict(resp.headers.items())
+        except urllib.error.HTTPError as exc:
+            raw = exc.read().decode("utf-8", errors="replace")
+            status = exc.code
+            resp_headers = dict(exc.headers.items()) if exc.headers else {}
+        except (TimeoutError, urllib.error.URLError) as exc:
+            raise ConnectionError(f"HTTP GET to {url} failed: {exc}") from exc
+        try:
+            parsed_body: dict[str, Any] | str | None = json_lib.loads(raw) if raw else None
+        except ValueError:
+            parsed_body = raw
+        return HTTPResponse(status_code=status, body=parsed_body, headers=resp_headers)
+
     @staticmethod
     def _post_json_stdlib(
         url: str,
@@ -256,6 +312,37 @@ class FakeHTTPClient:
                 raise nxt
             return nxt
         return self.default_response
+
+    # GET requests are recorded and answered separately so tests that inspect
+    # `calls` (outbound posts) are not affected by lookups such as `users.info`.
+    get_responses: list[HTTPResponse | Exception] = field(default_factory=list)
+    default_get_response: HTTPResponse = field(
+        default_factory=lambda: HTTPResponse(status_code=200, body={"ok": False, "error": "not_mocked"})
+    )
+    get_calls: list[RecordedHTTPCall] = field(default_factory=list)
+
+    async def get_json(
+        self,
+        url: str,
+        *,
+        params: Mapping[str, str] | None = None,
+        headers: Mapping[str, str] | None = None,
+        timeout: float = 10.0,
+    ) -> HTTPResponse:
+        self.get_calls.append(
+            RecordedHTTPCall(
+                url=url,
+                json=dict(params or {}),
+                headers=dict(headers or {}),
+                timeout=timeout,
+            )
+        )
+        if self.get_responses:
+            nxt = self.get_responses.pop(0)
+            if isinstance(nxt, Exception):
+                raise nxt
+            return nxt
+        return self.default_get_response
 
 
 class BasePlatformAdapter:

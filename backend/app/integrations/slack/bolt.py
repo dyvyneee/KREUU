@@ -77,6 +77,7 @@ def create_slack_bolt_app(
     adapter: SlackAdapter | None = None,
     bot_token: str | None = None,
     signing_secret: str | None = None,
+    bot_user_id: str | None = None,
 ) -> Any:
     """Create and wire a `slack_bolt.async_app.AsyncApp` for KREUU.
 
@@ -99,6 +100,8 @@ def create_slack_bolt_app(
     slack_adapter = adapter or SlackAdapter(
         bot_token=resolved_token,
         signing_secret=resolved_secret,
+        # Needed to spot "<@BOT>" in plain `message` events and to ignore KREUU's own posts.
+        bot_user_id=bot_user_id if bot_user_id is not None else os.getenv("SLACK_BOT_USER_ID", ""),
     )
     bridge = SlackBoltBridge(adapter=slack_adapter, router_service=router_service)
     return bridge.register_handlers(bolt_app)

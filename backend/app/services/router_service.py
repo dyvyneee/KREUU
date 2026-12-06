@@ -5,8 +5,11 @@ services (`app/services/`), and KREUU Core (`app/core/langgraph/engine.py`) with
 - webhook signature verification & normalisation
 - idempotent message deduplication
 - bot self-reply loop prevention
-- per-group serialisation locks (no overlapping replies in one group)
-- strict permission & group-isolation checks
+- message edits and deletions applied to stored history
+- per-group locking: a short `state` lock for history writes and a separate
+  `reply` lock so one group gets one AI reply at a time, without blocking
+  context recording while KREUU Core is thinking
+- permission, per-group action allowlist, and group-isolation checks
 - timeout & exponential-backoff retry handling for both AI generation and delivery
 """
 
@@ -15,11 +18,11 @@ from __future__ import annotations
 import asyncio
 import logging
 from collections import OrderedDict
-from contextlib import asynccontextmanager
-from typing import Any, AsyncIterator, Mapping
+from typing import Any, Mapping
 
 from app.core.ai.contracts import ChatMessage, CoreRequest, Platform
 from app.core.langgraph.isolation import make_thread_id
+from app.services.actions import classify_action
 from app.services.context_service import ContextManager
 from app.services.conversation_service import (
     GroupPermissionService,
@@ -39,6 +42,14 @@ from app.services.resilience import RetryPolicy, TimeoutConfig, execute_with_ret
 
 logger = logging.getLogger(__name__)
 
+HELP_TEXT = (
+    "Hi, I'm KREUU. Mention me with a request, for example: "
+    "\"summarise today's discussion\", \"brainstorm names for the launch\", "
+    "or \"list the action items\"."
+)
+
+BOT_SENDER_ID = "kreuu"
+
 
 class MessageRouterService:
     """Routes normalised platform events to KREUU Core and delivers replies back."""
@@ -54,6 +65,7 @@ class MessageRouterService:
         delivery_retry_policy: RetryPolicy | None = None,
         timeouts: TimeoutConfig | None = None,
         recent_context_limit: int = 15,
+        enrich_timeout_seconds: float = 3.0,
     ) -> None:
         self._core = core
         self._adapters: dict[Platform, PlatformAdapterProtocol] = dict(adapters)
@@ -71,31 +83,23 @@ class MessageRouterService:
         self._delivery_retry = delivery_retry_policy or RetryPolicy(max_attempts=3)
         self._timeouts = timeouts or TimeoutConfig()
         self._recent_context_limit = recent_context_limit
-        self._fallback_locks: dict[str, asyncio.Lock] = {}
+        self._enrich_timeout = enrich_timeout_seconds
         # Messages recorded as context without triggering KREUU, so a later
         # mention-copy of the same message (Slack `app_mention`) can still reply.
+        # Stores that are shared between processes (Redis) keep these markers
+        # themselves; this dict is the single-process fallback.
         self._untriggered: OrderedDict[str, None] = OrderedDict()
         self._max_untriggered = 2000
+
+    @property
+    def conversation_store(self) -> ConversationStoreProtocol:
+        return self._store
 
     def get_adapter(self, platform: Platform) -> PlatformAdapterProtocol:
         adapter = self._adapters.get(platform)
         if adapter is None:
             raise UnsupportedPlatformError(platform)
         return adapter
-
-    @asynccontextmanager
-    async def _group_lock(
-        self,
-        platform: Platform,
-        group_id: str,
-    ) -> AsyncIterator[None]:
-        if isinstance(self._store, InMemoryConversationStore):
-            lock = self._store.get_group_lock(platform, group_id)
-        else:
-            key = make_thread_id(platform, group_id)
-            lock = self._fallback_locks.setdefault(key, asyncio.Lock())
-        async with lock:
-            yield
 
     async def handle_webhook(
         self,
@@ -106,14 +110,10 @@ class MessageRouterService:
         payload: Mapping[str, Any],
         verify_signature: bool = True,
     ) -> RoutingResult:
-        """Full webhook entry point called by FastAPI routes (`app/api/`).
+        """Verify, parse and route one webhook inline (used by tests and simple setups).
 
-        Steps:
-        1. Resolve adapter for `platform`.
-        2. Verify webhook signature/secret token (unless explicitly disabled in dev).
-        3. Parse payload into a `WebhookOutcome`.
-        4. Short-circuit platform handshakes (`url_verification`, Discord `PING`).
-        5. Route the normalised `InboundMessage` through `route_message()`.
+        Production webhooks go through `WebhookHandler`, which acknowledges the
+        platform immediately and runs `route_message()` in the background.
         """
         adapter = self.get_adapter(platform)
         if verify_signature:
@@ -138,6 +138,8 @@ class MessageRouterService:
 
         return await self.route_message(outcome.message)
 
+    # ------------------------------------------------------------------ routing
+
     async def route_message(self, inbound: InboundMessage) -> RoutingResult:
         """Process a normalised `InboundMessage` end-to-end."""
         adapter = self.get_adapter(inbound.platform)
@@ -146,25 +148,21 @@ class MessageRouterService:
         thread_id = make_thread_id(inbound.platform, inbound.group_id)
 
         if inbound.is_bot:
-            return RoutingResult(
-                status="ignored_bot",
-                platform=inbound.platform,
-                group_id=inbound.group_id,
-                thread_id=thread_id,
-                reason="ignored message sent by a bot to prevent reply loops",
-            )
+            return self._result(inbound, thread_id, "ignored_bot",
+                                "ignored message sent by a bot to prevent reply loops")
 
-        if not inbound.text.strip():
-            return RoutingResult(
-                status="ignored_empty",
-                platform=inbound.platform,
-                group_id=inbound.group_id,
-                thread_id=thread_id,
-                reason="empty message text",
-            )
+        if inbound.event_type == "edit":
+            return await self._apply_edit(inbound, thread_id)
+        if inbound.event_type == "delete":
+            return await self._apply_delete(inbound, thread_id)
 
-        async with self._group_lock(inbound.platform, inbound.group_id):
-            untriggered_key = f"{thread_id}|{inbound.message_id}"
+        if not inbound.text.strip() and not inbound.is_mention:
+            return self._result(inbound, thread_id, "ignored_empty", "empty message text")
+
+        inbound = await self._enrich(adapter, inbound)
+        untriggered_key = f"{thread_id}|{inbound.message_id}"
+
+        async with self._store.lock(inbound.platform, inbound.group_id, purpose="state"):
             is_new = await self._store.mark_processed_if_new(
                 inbound.platform,
                 inbound.group_id,
@@ -176,43 +174,35 @@ class MessageRouterService:
                 # event (not recognised as a mention) and then as `app_mention`.
                 # If the first copy was only recorded as context, let the mention
                 # copy trigger a reply instead of discarding it as a duplicate.
-                if inbound.is_mention and untriggered_key in self._untriggered:
-                    self._untriggered.pop(untriggered_key, None)
+                if inbound.is_mention and await self._consume_untriggered(
+                    inbound, untriggered_key
+                ):
                     upgraded_to_mention = True
                 else:
-                    return RoutingResult(
-                        status="ignored_duplicate",
-                        platform=inbound.platform,
-                        group_id=inbound.group_id,
-                        thread_id=thread_id,
-                        reason=f"duplicate message_id {inbound.message_id!r}",
+                    return self._result(
+                        inbound, thread_id, "ignored_duplicate",
+                        f"duplicate message_id {inbound.message_id!r}",
                     )
 
-            try:
-                return await self._process_message(
-                    inbound,
-                    adapter=adapter,
-                    thread_id=thread_id,
-                    untriggered_key=untriggered_key,
-                    already_recorded=upgraded_to_mention,
-                )
-            except BaseException:
-                # Release the message so the platform's redelivery is retried rather
-                # than silently dropped as a duplicate.
-                await self._store.forget_processed(
-                    inbound.platform,
-                    inbound.group_id,
-                    inbound.message_id,
-                )
-                if upgraded_to_mention:
-                    self._remember_untriggered(untriggered_key)
-                raise
-
-    def _remember_untriggered(self, key: str) -> None:
-        self._untriggered[key] = None
-        self._untriggered.move_to_end(key)
-        while len(self._untriggered) > self._max_untriggered:
-            self._untriggered.popitem(last=False)
+        try:
+            return await self._process_message(
+                inbound,
+                adapter=adapter,
+                thread_id=thread_id,
+                untriggered_key=untriggered_key,
+                already_recorded=upgraded_to_mention,
+            )
+        except BaseException:
+            # Release the message so the platform's redelivery is retried rather
+            # than silently dropped as a duplicate.
+            await self._store.forget_processed(
+                inbound.platform,
+                inbound.group_id,
+                inbound.message_id,
+            )
+            if upgraded_to_mention:
+                await self._remember_untriggered(inbound, untriggered_key)
+            raise
 
     async def _process_message(
         self,
@@ -223,56 +213,48 @@ class MessageRouterService:
         untriggered_key: str,
         already_recorded: bool,
     ) -> RoutingResult:
-        """Record context and, if KREUU was triggered, generate and deliver a reply.
-
-        Must be called while holding the group lock.
-        """
+        """Record context and, if KREUU was triggered, generate and deliver a reply."""
         chat_message = inbound.to_chat_message()
-
-        # Build relevance-aware context (relevant older history + recent window)
-        # BEFORE appending the trigger so KREUU Core doesn't see duplicates.
-        recent_messages = await self._context.build_context(
-            inbound.platform,
-            inbound.group_id,
-            query_text=inbound.text,
-        )
-        if already_recorded:
-            # The trigger was stored earlier as plain context; drop it from the
-            # context window so Core doesn't see it twice.
-            recent_messages = [
-                m
-                for m in recent_messages
-                if not (m.sender_id == chat_message.sender_id and m.text == chat_message.text)
-            ]
 
         can_record = await self._permissions.can_record_context(
             inbound.platform,
             inbound.group_id,
             inbound.sender_id,
         )
-        if can_record and not already_recorded:
-            if isinstance(self._store, InMemoryConversationStore):
+
+        # Short critical section: snapshot context, then store the new message.
+        async with self._store.lock(inbound.platform, inbound.group_id, purpose="state"):
+            recent_messages: list[ChatMessage] = []
+            if inbound.is_mention:
+                # Built BEFORE appending the trigger so Core doesn't see it twice.
+                recent_messages = await self._context.build_context(
+                    inbound.platform,
+                    inbound.group_id,
+                    query_text=inbound.text,
+                )
+                if already_recorded:
+                    # The trigger was stored earlier as plain context.
+                    recent_messages = [
+                        m
+                        for m in recent_messages
+                        if not (
+                            m.sender_id == chat_message.sender_id
+                            and m.text == chat_message.text
+                        )
+                    ]
+            if can_record and not already_recorded and chat_message.text.strip():
                 await self._store.append_message(
                     inbound.platform,
                     inbound.group_id,
                     chat_message,
                     message_id=inbound.message_id,
                 )
-            else:
-                await self._store.append_message(
-                    inbound.platform,
-                    inbound.group_id,
-                    chat_message,
-                )
 
         if not inbound.is_mention:
-            self._remember_untriggered(untriggered_key)
-            return RoutingResult(
-                status="ignored_not_triggered",
-                platform=inbound.platform,
-                group_id=inbound.group_id,
-                thread_id=thread_id,
-                reason="message recorded as group context; KREUU was not mentioned",
+            await self._remember_untriggered(inbound, untriggered_key)
+            return self._result(
+                inbound, thread_id, "ignored_not_triggered",
+                "message recorded as group context; KREUU was not mentioned",
             )
 
         allowed = await self._permissions.can_respond(
@@ -287,12 +269,28 @@ class MessageRouterService:
                 inbound.group_id,
                 inbound.sender_id,
             )
-            return RoutingResult(
-                status="denied_permission",
-                platform=inbound.platform,
-                group_id=inbound.group_id,
-                thread_id=thread_id,
-                reason="KREUU is disabled or sender is blocked in this group",
+            return self._result(
+                inbound, thread_id, "denied_permission",
+                "KREUU is disabled or sender is blocked in this group",
+            )
+
+        if not inbound.text.strip():
+            # Bare mention or `/kreuu` with no request: explain usage, skip the AI.
+            return await self._reply(
+                inbound, adapter=adapter, thread_id=thread_id, text=HELP_TEXT,
+                model=None, record=False,
+            )
+
+        action = classify_action(inbound.text)
+        if not await self._permissions.can_perform_action(
+            inbound.platform,
+            inbound.group_id,
+            inbound.sender_id,
+            action,
+        ):
+            return self._result(
+                inbound, thread_id, "denied_action",
+                f"action {action!r} is not allowed in this group",
             )
 
         core_request = CoreRequest(
@@ -302,18 +300,39 @@ class MessageRouterService:
             recent_messages=recent_messages,
         )
 
-        core_response = await execute_with_retry(
-            f"kreuu_core:{thread_id}",
-            lambda: self._core.handle(core_request),
-            policy=self._core_retry,
-            timeout_seconds=self._timeouts.ai_core_seconds,
-        )
+        # One AI reply at a time per group. History writes use the separate
+        # `state` lock, so other messages are still recorded meanwhile.
+        async with self._store.lock(inbound.platform, inbound.group_id, purpose="reply"):
+            core_response = await execute_with_retry(
+                f"kreuu_core:{thread_id}",
+                lambda: self._core.handle(core_request),
+                policy=self._core_retry,
+                timeout_seconds=self._timeouts.ai_core_seconds,
+            )
+            return await self._reply(
+                inbound,
+                adapter=adapter,
+                thread_id=core_response.thread_id,
+                text=core_response.reply,
+                model=core_response.model,
+                record=can_record,
+            )
 
+    async def _reply(
+        self,
+        inbound: InboundMessage,
+        *,
+        adapter: PlatformAdapterProtocol,
+        thread_id: str,
+        text: str,
+        model: str | None,
+        record: bool,
+    ) -> RoutingResult:
         outbound = OutboundMessage(
             platform=inbound.platform,
             group_id=inbound.group_id,
             channel_id=inbound.channel_id or inbound.group_id,
-            text=core_response.reply,
+            text=text,
             reply_to_message_id=inbound.reply_to_message_id or inbound.message_id,
             metadata=dict(inbound.metadata),
         )
@@ -325,25 +344,111 @@ class MessageRouterService:
             timeout_seconds=self._timeouts.adapter_delivery_seconds,
         )
 
-        if can_record:
+        if record:
             bot_reply = ChatMessage(
-                sender_id="kreuu",
+                sender_id=BOT_SENDER_ID,
                 sender_name="KREUU",
-                text=core_response.reply,
+                text=text,
                 is_bot=True,
             )
-            await self._store.append_message(
-                inbound.platform,
-                inbound.group_id,
-                bot_reply,
-            )
+            async with self._store.lock(inbound.platform, inbound.group_id, purpose="state"):
+                await self._store.append_message(
+                    inbound.platform,
+                    inbound.group_id,
+                    bot_reply,
+                    message_id=f"kreuu-reply:{inbound.message_id}",
+                )
 
         return RoutingResult(
             status="replied",
             platform=inbound.platform,
             group_id=inbound.group_id,
-            thread_id=core_response.thread_id,
-            reply=core_response.reply,
-            model=core_response.model,
+            thread_id=thread_id,
+            reply=text,
+            model=model,
             delivery=receipt,
+        )
+
+    # ------------------------------------------------------------ edits/deletes
+
+    async def _apply_edit(self, inbound: InboundMessage, thread_id: str) -> RoutingResult:
+        if not await self._permissions.can_record_context(
+            inbound.platform, inbound.group_id, inbound.sender_id
+        ):
+            return self._result(inbound, thread_id, "denied_permission",
+                                "sender's messages are not recorded in this group")
+        async with self._store.lock(inbound.platform, inbound.group_id, purpose="state"):
+            updated = await self._store.edit_message(
+                inbound.platform, inbound.group_id, inbound.message_id, inbound.text
+            )
+        if not updated:
+            return self._result(inbound, thread_id, "ignored_unknown_message",
+                                "edited message is not in stored history")
+        return self._result(inbound, thread_id, "updated", "stored message text updated")
+
+    async def _apply_delete(self, inbound: InboundMessage, thread_id: str) -> RoutingResult:
+        async with self._store.lock(inbound.platform, inbound.group_id, purpose="state"):
+            deleted = await self._store.delete_message(
+                inbound.platform, inbound.group_id, inbound.message_id
+            )
+        if not deleted:
+            return self._result(inbound, thread_id, "ignored_unknown_message",
+                                "deleted message is not in stored history")
+        return self._result(inbound, thread_id, "deleted",
+                            "message removed from future AI context")
+
+    # ----------------------------------------------------------------- helpers
+
+    async def _enrich(
+        self,
+        adapter: PlatformAdapterProtocol,
+        inbound: InboundMessage,
+    ) -> InboundMessage:
+        """Let the adapter fill in API-derived details (e.g. Slack display names)."""
+        enrich = getattr(adapter, "enrich_inbound", None)
+        if enrich is None:
+            return inbound
+        try:
+            return await asyncio.wait_for(enrich(inbound), timeout=self._enrich_timeout)
+        except Exception:  # noqa: BLE001 - enrichment is best-effort
+            logger.warning(
+                "Could not enrich %s message %s; using it as received",
+                inbound.platform,
+                inbound.message_id,
+                exc_info=True,
+            )
+            return inbound
+
+    async def _remember_untriggered(self, inbound: InboundMessage, key: str) -> None:
+        remember = getattr(self._store, "remember_untriggered", None)
+        if remember is not None:
+            await remember(inbound.platform, inbound.group_id, inbound.message_id)
+            return
+        self._untriggered[key] = None
+        self._untriggered.move_to_end(key)
+        while len(self._untriggered) > self._max_untriggered:
+            self._untriggered.popitem(last=False)
+
+    async def _consume_untriggered(self, inbound: InboundMessage, key: str) -> bool:
+        consume = getattr(self._store, "consume_untriggered", None)
+        if consume is not None:
+            return bool(await consume(inbound.platform, inbound.group_id, inbound.message_id))
+        if key in self._untriggered:
+            self._untriggered.pop(key, None)
+            return True
+        return False
+
+    @staticmethod
+    def _result(
+        inbound: InboundMessage,
+        thread_id: str,
+        status: str,
+        reason: str,
+    ) -> RoutingResult:
+        return RoutingResult(
+            status=status,  # type: ignore[arg-type]
+            platform=inbound.platform,
+            group_id=inbound.group_id,
+            thread_id=thread_id,
+            reason=reason,
         )

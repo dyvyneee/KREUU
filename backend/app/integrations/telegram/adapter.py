@@ -93,6 +93,9 @@ class TelegramAdapter(BasePlatformAdapter):
 
     def parse_webhook(self, payload: Mapping[str, Any]) -> WebhookOutcome:
         """Normalise a Telegram Bot API `Update` payload."""
+        # Telegram sends edits as `edited_message`; the Bot API never reports
+        # deletions, so deleted Telegram messages stay in history until trimmed.
+        is_edit = "message" not in payload and "edited_message" in payload
         message = payload.get("message") or payload.get("edited_message")
         if not isinstance(message, Mapping):
             return WebhookOutcome(ignored_reason="update has no message object")
@@ -125,11 +128,12 @@ class TelegramAdapter(BasePlatformAdapter):
             sent_at = datetime.fromtimestamp(float(message["date"]), tz=timezone.utc)
 
         is_mention = self._is_triggered(message, raw_text, chat)
+        # A bare "@kreuu_bot" or "/kreuu" leaves empty text: the router answers
+        # with usage help instead of sending the trigger word to the AI.
         cleaned_text = self._strip_trigger(raw_text) if is_mention else raw_text.strip()
-        if not cleaned_text:
-            cleaned_text = raw_text.strip()
 
         inbound = InboundMessage(
+            event_type="edit" if is_edit else "message",
             platform="telegram",
             group_id=chat_id,
             channel_id=chat_id,
@@ -140,7 +144,8 @@ class TelegramAdapter(BasePlatformAdapter):
             raw_text=raw_text,
             sent_at=sent_at,
             is_bot=is_bot,
-            is_mention=is_mention,
+            # Editing an old message must not trigger a fresh AI reply.
+            is_mention=is_mention and not is_edit,
             reply_to_message_id=message_id,
             metadata={
                 "chat_type": str(chat.get("type", "")),
@@ -158,10 +163,13 @@ class TelegramAdapter(BasePlatformAdapter):
         if chat.get("type") == "private":
             return True
 
-        lower_text = text.lower()
-        targets = [f"@{self._bot_username.lower()}", "@kreuu"]
-        if any(target in lower_text for target in targets if target != "@"):
-            return True
+        # Whole-handle match: "@kreuu" must not fire on "@kreuu_fans" or "me@kreuu.io".
+        handles = {"kreuu"}
+        if self._bot_username:
+            handles.add(self._bot_username.lower())
+        for handle in handles:
+            if re.search(rf"(?<![\w.@])@{re.escape(handle)}(?![\w@])", text, re.IGNORECASE):
+                return True
 
         if re.match(rf"^/kreuu(?:@{re.escape(self._bot_username)})?(?:\s|$)", text.strip(), re.IGNORECASE):
             return True
