@@ -7,6 +7,9 @@ class Settings(BaseSettings):
     DB_HOST: str = "localhost"
     DB_PORT: int = 5432
     DB_NAME: str = "kreuu_db"
+    APP_NAME: str = "KREUU"
+    DEBUG: bool = False
+    SECRET_KEY: str | None = None
 
     model_config = SettingsConfigDict(
         env_file=".env",
