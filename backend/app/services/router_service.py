@@ -28,7 +28,7 @@ from app.services.conversation_service import (
     GroupPermissionService,
     InMemoryConversationStore,
 )
-from app.services.exceptions import UnsupportedPlatformError
+from app.services.exceptions import ReplyDeliveryError, UnsupportedPlatformError
 from app.services.interfaces import (
     AICoreProtocol,
     ConversationStoreProtocol,
@@ -192,6 +192,10 @@ class MessageRouterService:
                 untriggered_key=untriggered_key,
                 already_recorded=upgraded_to_mention,
             )
+        except ReplyDeliveryError:
+            # The reply was generated and may be partly posted: keep the message
+            # marked as handled so a redelivery can't post a second answer.
+            raise
         except BaseException:
             # Release the message so the platform's redelivery is retried rather
             # than silently dropped as a duplicate.
@@ -308,6 +312,7 @@ class MessageRouterService:
                 lambda: self._core.handle(core_request),
                 policy=self._core_retry,
                 timeout_seconds=self._timeouts.ai_core_seconds,
+                deadline_seconds=self._timeouts.reply_deadline_seconds,
             )
             return await self._reply(
                 inbound,
@@ -337,12 +342,20 @@ class MessageRouterService:
             metadata=dict(inbound.metadata),
         )
 
-        receipt = await execute_with_retry(
-            f"deliver:{inbound.platform}:{inbound.group_id}",
-            lambda: adapter.send_message(outbound),
-            policy=self._delivery_retry,
-            timeout_seconds=self._timeouts.adapter_delivery_seconds,
-        )
+        try:
+            receipt = await execute_with_retry(
+                f"deliver:{inbound.platform}:{inbound.group_id}",
+                lambda: adapter.send_message(outbound),
+                policy=self._delivery_retry,
+                timeout_seconds=self._timeouts.adapter_delivery_seconds,
+            )
+        except Exception as exc:
+            raise ReplyDeliveryError(
+                f"Could not deliver KREUU's reply to {inbound.platform} group "
+                f"{inbound.group_id}: {exc}",
+                platform=inbound.platform,
+                group_id=inbound.group_id,
+            ) from exc
 
         if record:
             bot_reply = ChatMessage(

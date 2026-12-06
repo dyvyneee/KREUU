@@ -18,9 +18,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from typing import Any, Awaitable, Callable
 
+from app.services.exceptions import RateLimitError, UpstreamTimeoutError
 from app.services.interfaces import InboundMessage, OutboundMessage, RoutingResult
+from app.services.resilience import is_retryable_exception
 from app.services.router_service import MessageRouterService
 
 logger = logging.getLogger(__name__)
@@ -33,44 +36,111 @@ BackgroundTaskScheduler = Callable[[BackgroundJob], None]
 ROUTE_TASK_NAME = "app.services.messaging_tasks.route_inbound_message"
 
 FAILURE_REPLY_TEXT = "Sorry, KREUU couldn't finish that request. Please try again in a moment."
+TIMEOUT_REPLY_TEXT = "Sorry, KREUU took too long to answer that. Please try again in a moment."
+
+
+@dataclass(frozen=True)
+class JobRetryPolicy:
+    """How a background job is retried after a transient failure.
+
+    The router already retries each AI call and delivery a few times within
+    seconds. This outer retry covers longer outages (provider down for a
+    minute, Redis lock busy, long rate limits) by re-running the whole job
+    later. Failures during delivery (`ReplyDeliveryError`) are never re-run,
+    because part of the reply may already be posted.
+    """
+
+    max_attempts: int = 3
+    base_delay_seconds: float = 5.0
+    max_delay_seconds: float = 60.0
+    max_retry_after_seconds: float = 300.0
+
+    def delay_for(self, exc: BaseException, attempt: int) -> float | None:
+        """Seconds to wait before attempt `attempt + 1`, or None to give up."""
+        if attempt >= self.max_attempts or not is_retryable_exception(exc):
+            return None
+        if isinstance(exc, RateLimitError) and exc.retry_after is not None:
+            return exc.retry_after if exc.retry_after <= self.max_retry_after_seconds else None
+        return min(self.base_delay_seconds * (2 ** (attempt - 1)), self.max_delay_seconds)
+
+
+DEFAULT_JOB_RETRY_POLICY = JobRetryPolicy()
+
+
+def failure_text(exc: BaseException) -> str:
+    if isinstance(exc, UpstreamTimeoutError):
+        return TIMEOUT_REPLY_TEXT
+    return FAILURE_REPLY_TEXT
+
+
+async def send_failure_reply(
+    router: MessageRouterService,
+    inbound: InboundMessage,
+    exc: BaseException,
+) -> None:
+    """Tell the requester KREUU couldn't answer (never raises).
+
+    For Discord slash commands this replaces the "KREUU is thinking..." placeholder.
+    Only sent for new messages that asked KREUU for something.
+    """
+    if not (inbound.is_mention and inbound.event_type == "message"):
+        return
+    try:
+        adapter = router.get_adapter(inbound.platform)
+        await adapter.send_message(
+            OutboundMessage(
+                platform=inbound.platform,
+                group_id=inbound.group_id,
+                channel_id=inbound.channel_id or inbound.group_id,
+                text=failure_text(exc),
+                reply_to_message_id=inbound.reply_to_message_id or inbound.message_id,
+                metadata=dict(inbound.metadata),
+            )
+        )
+    except Exception:
+        logger.exception("Could not send failure reply to %s", inbound.platform)
 
 
 async def route_safely(
     router: MessageRouterService,
     inbound: InboundMessage,
+    *,
+    retry_policy: JobRetryPolicy | None = None,
+    sleep_func: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> RoutingResult | None:
-    """Route one message in the background. Never raises.
+    """Route one message in the background, retrying transient failures. Never raises.
 
-    The platform already received its acknowledgement, so it will not redeliver.
-    If the message asked KREUU for something, post a short apology instead of
-    leaving the user waiting (for Discord slash commands this replaces the
-    "KREUU is thinking..." placeholder).
+    The platform already received its acknowledgement, so it will not redeliver;
+    if every attempt fails, the requester gets a short apology instead of silence.
     """
-    try:
-        return await router.route_message(inbound)
-    except Exception:
-        logger.exception(
-            "Background routing failed for %s group=%s message=%s",
-            inbound.platform,
-            inbound.group_id,
-            inbound.message_id,
-        )
-        if inbound.is_mention and inbound.event_type == "message":
-            try:
-                adapter = router.get_adapter(inbound.platform)
-                await adapter.send_message(
-                    OutboundMessage(
-                        platform=inbound.platform,
-                        group_id=inbound.group_id,
-                        channel_id=inbound.channel_id or inbound.group_id,
-                        text=FAILURE_REPLY_TEXT,
-                        reply_to_message_id=inbound.reply_to_message_id or inbound.message_id,
-                        metadata=dict(inbound.metadata),
-                    )
+    policy = retry_policy or DEFAULT_JOB_RETRY_POLICY
+    attempt = 0
+    while True:
+        attempt += 1
+        try:
+            return await router.route_message(inbound)
+        except Exception as exc:
+            delay = policy.delay_for(exc, attempt)
+            if delay is not None:
+                logger.warning(
+                    "Background routing of %s message %s failed (attempt %d/%d): %s; retrying in %.1fs",
+                    inbound.platform,
+                    inbound.message_id,
+                    attempt,
+                    policy.max_attempts,
+                    exc,
+                    delay,
                 )
-            except Exception:
-                logger.exception("Could not send failure reply to %s", inbound.platform)
-        return None
+                await sleep_func(delay)
+                continue
+            logger.exception(
+                "Background routing failed for %s group=%s message=%s",
+                inbound.platform,
+                inbound.group_id,
+                inbound.message_id,
+            )
+            await send_failure_reply(router, inbound, exc)
+            return None
 
 
 class InProcessDispatcher:
@@ -81,19 +151,21 @@ class InProcessDispatcher:
         router: MessageRouterService,
         *,
         scheduler: BackgroundTaskScheduler | None = None,
+        retry_policy: JobRetryPolicy | None = None,
     ) -> None:
         self._router = router
         self._scheduler = scheduler
+        self._retry_policy = retry_policy
         # Strong references so fire-and-forget tasks aren't garbage collected.
         self._tasks: set[asyncio.Task[Any]] = set()
 
     def with_scheduler(self, scheduler: BackgroundTaskScheduler) -> "InProcessDispatcher":
         """Same router, different scheduler (e.g. this request's `BackgroundTasks`)."""
-        return InProcessDispatcher(self._router, scheduler=scheduler)
+        return InProcessDispatcher(self._router, scheduler=scheduler, retry_policy=self._retry_policy)
 
     async def dispatch(self, message: InboundMessage) -> None:
         async def job() -> RoutingResult | None:
-            return await route_safely(self._router, message)
+            return await route_safely(self._router, message, retry_policy=self._retry_policy)
 
         if self._scheduler is not None:
             self._scheduler(job)

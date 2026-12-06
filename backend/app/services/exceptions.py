@@ -95,6 +95,22 @@ class RateLimitError(KreuuServiceError):
         self.retry_after = retry_after
 
 
+class ReplyDeliveryError(KreuuServiceError):
+    """A reply was generated but could not be delivered, even after retries.
+
+    Never retried as a whole job: part of the reply may already be posted, and
+    regenerating it would post a different answer. `__cause__` holds the
+    adapter's original error (`DeliveryError`, `RateLimitError`, ...).
+    """
+
+    retryable = False
+
+    def __init__(self, message: str, *, platform: str, group_id: str) -> None:
+        super().__init__(message, code="reply_delivery_failed")
+        self.platform = platform
+        self.group_id = group_id
+
+
 class DeliveryError(AdapterError):
     """Raised when sending an outbound message back to a platform fails."""
 

@@ -15,6 +15,7 @@ from typing import Any
 from app.core.ai.contracts import Platform
 from app.services.conversation_service import GroupPermissionService
 from app.services.interfaces import ConversationStoreProtocol, PlatformAdapterProtocol
+from app.services.resilience import TimeoutConfig
 from app.services.router_service import MessageRouterService
 
 
@@ -62,4 +63,5 @@ def build_router_service(
         adapters=adapters if adapters is not None else build_adapters_from_env(),
         conversation_store=conversation_store or build_redis_store(),
         permission_service=permission_service or GroupPermissionService(default_enabled=True),
+        timeouts=TimeoutConfig.from_env(),
     )

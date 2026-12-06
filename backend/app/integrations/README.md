@@ -41,44 +41,52 @@ with HTTP 401. `fakeredis[lua]` is only needed to run the Redis store tests.
   `GroupPermissionService.can_perform_action`; a disallowed action returns
   `denied_action` without calling the AI. A bare mention gets a usage hint.
 
+## Retries and timeouts
+
+| Layer | What is retried | Limits |
+|---|---|---|
+| AI call (`MessageRouterService`) | Timeouts, connection errors, retryable provider errors | 3 attempts, `KREUU_AI_TIMEOUT_SECONDS` each (default 30), all within `KREUU_REPLY_DEADLINE_SECONDS` (default 90) |
+| Delivery (adapters) | Platform 5xx, timeouts, 429 rate limits | 3 attempts, `KREUU_DELIVERY_TIMEOUT_SECONDS` each (default 10); a `Retry-After` up to 30 s is waited out in full; chunks already posted are not re-sent |
+| Whole job (`route_safely`, Celery task) | Transient failures before delivery (provider outage, busy Redis lock, long rate limit) | 3 runs, 5 s then 10 s apart (or the platform's `Retry-After`, up to 5 min); Celery retries survive worker restarts (`acks_late`) and each run has soft/hard time limits derived from the reply deadline |
+
+Never retried: non-transient errors (bad AI output, invalid config) and
+failures during delivery (`ReplyDeliveryError`), since part of the reply may
+already be posted. When KREUU gives up on a request, the requester gets a short
+apology ("took too long" for timeouts) instead of silence.
+
 ## Wiring Into FastAPI (`app/api/`, Uncle T)
 
-```python
-from fastapi import APIRouter, BackgroundTasks, Request
-from fastapi.responses import JSONResponse
+`create_webhook_router()` (`http_routes.py`) mounts `POST /webhooks/{platform}`
+for all three platforms. Point Telegram `setWebhook`, Slack Event Subscriptions
+and the Discord Interactions Endpoint at `https://<host>/webhooks/<platform>`.
 
+```python
 from app.core.ai.router import get_provider
 from app.core.langgraph.engine import KreuuCore
+from app.integrations import AdapterRegistry, DiscordAdapter, SlackAdapter, TelegramAdapter, WebhookHandler
+from app.integrations.http_routes import create_webhook_router
 from app.integrations.runtime import build_redis_store
-from app.services.dispatch import CeleryDispatcher
-from app.integrations import (
-    AdapterRegistry,
-    DiscordAdapter,
-    SlackAdapter,
-    TelegramAdapter,
-    WebhookHandler,
-)
 from app.services import MessageRouterService
+from app.services.dispatch import CeleryDispatcher
+from app.services.resilience import TimeoutConfig
 
 registry = AdapterRegistry(TelegramAdapter(), SlackAdapter(), DiscordAdapter())
 router_service = MessageRouterService(
     core=KreuuCore(provider=get_provider()),
     adapters=registry.as_mapping(),
     conversation_store=build_redis_store(),
+    timeouts=TimeoutConfig.from_env(),
 )
-# Omit `dispatcher` to process in this process instead of a Celery worker.
+# Omit `dispatcher` to process in the API process instead of a Celery worker.
 webhook_handler = WebhookHandler(router_service, dispatcher=CeleryDispatcher())
 
-api_router = APIRouter(prefix="/webhooks", tags=["webhooks"])
-
-@api_router.post("/{platform}")
-async def receive_webhook(platform: str, request: Request, bg: BackgroundTasks):
-    res = await webhook_handler.handle(
-        platform,
-        headers=request.headers,
-        raw_body=await request.body(),
-        # Used only for in-process dispatch; pass the bound method, not a coroutine.
-        schedule_background=bg.add_task,
-    )
-    return JSONResponse(status_code=res.status_code, content=res.body)
+app.include_router(create_webhook_router(webhook_handler))
 ```
+
+## Tests
+
+- `tests/integrations/test_http_end_to_end.py`: signed HTTP webhooks through
+  FastAPI for Telegram, Slack and Discord (verification, handshakes, replies,
+  Slack retries and rate limits, job retries, timeouts, group isolation, Redis).
+- `tests/services/test_retry_and_timeouts.py`: retry/deadline rules, env
+  configuration, in-process and Celery job retries.

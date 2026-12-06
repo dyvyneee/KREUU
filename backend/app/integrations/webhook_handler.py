@@ -22,6 +22,7 @@ from app.services.dispatch import (
     BackgroundJob,
     BackgroundTaskScheduler,
     InProcessDispatcher,
+    JobRetryPolicy,
 )
 from app.services.exceptions import (
     DeliveryError,
@@ -29,6 +30,7 @@ from app.services.exceptions import (
     NormalisationError,
     PermissionDeniedError,
     RateLimitError,
+    ReplyDeliveryError,
     UnsupportedPlatformError,
     UpstreamTimeoutError,
     WebhookVerificationError,
@@ -92,11 +94,12 @@ class WebhookHandler:
         verify_signatures: bool = True,
         dispatcher: MessageDispatcherProtocol | None = None,
         process_in_background: bool = True,
+        job_retry_policy: JobRetryPolicy | None = None,
     ) -> None:
         self._router = router_service
         self._verify = verify_signatures
         self._dispatcher = dispatcher
-        self._in_process = InProcessDispatcher(router_service)
+        self._in_process = InProcessDispatcher(router_service, retry_policy=job_retry_policy)
         self._background = process_in_background
 
     async def handle(
@@ -223,6 +226,18 @@ class WebhookHandler:
     async def _route_inline(self, inbound: InboundMessage) -> WebhookHTTPResult:
         try:
             result = await self._router.route_message(inbound)
+        except ReplyDeliveryError as wrapper:
+            # Report the platform error that stopped delivery (429, 502, ...).
+            cause = wrapper.__cause__
+            return self._error_for(cause if isinstance(cause, Exception) else wrapper)
+        except Exception as exc:
+            return self._error_for(exc)
+        return WebhookHTTPResult(status_code=200, body=result.model_dump(mode="json"))
+
+    @staticmethod
+    def _error_for(exc: Exception) -> WebhookHTTPResult:
+        try:
+            raise exc
         except NormalisationError as exc:
             return _error(400, exc.code, exc.message)
         except PermissionDeniedError as exc:
@@ -237,4 +252,4 @@ class WebhookHandler:
             return _error(400, "invalid_group", str(exc))
         except KreuuServiceError as exc:
             return _error(503 if exc.retryable else 500, exc.code, exc.message)
-        return WebhookHTTPResult(status_code=200, body=result.model_dump(mode="json"))
+        # Anything else propagates to `handle()`, which logs it and returns a JSON 500.
