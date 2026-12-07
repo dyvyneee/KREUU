@@ -4,13 +4,18 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
+import time
 from contextlib import AsyncExitStack, asynccontextmanager
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
 from sqlalchemy import text
 
 from app.api.auth import router as auth_router
@@ -27,6 +32,92 @@ from app.integrations.runtime import (
 from app.integrations.webhook_handler import WebhookHandler
 
 logger = logging.getLogger(__name__)
+
+_TUNNEL_URL_FILE = Path(__file__).resolve().parents[1] / ".tunnel_url"
+
+
+class TunnelUrlUpdate(BaseModel):
+    public_url: str
+
+
+def _validate_http_url(raw: str) -> str | None:
+    cleaned = raw.strip().rstrip("/")
+    if not cleaned:
+        return None
+    parsed = urlparse(cleaned)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    return cleaned
+
+
+def _resolve_public_url() -> str | None:
+    env_url = os.getenv("KREUU_PUBLIC_URL")
+    if env_url is not None:
+        return _validate_http_url(env_url)
+    if "pytest" in sys.modules:
+        return None
+    if _TUNNEL_URL_FILE.is_file():
+        try:
+            return _validate_http_url(_TUNNEL_URL_FILE.read_text(encoding="utf-8"))
+        except OSError:
+            return None
+    return None
+
+
+def _webhook_urls(base_url: str | None) -> dict[str, str]:
+    if not base_url:
+        return {}
+    return {
+        "telegram": f"{base_url}/webhooks/telegram",
+        "slack": f"{base_url}/webhooks/slack",
+        "discord": f"{base_url}/webhooks/discord",
+    }
+
+
+async def _probe_tunnel_url(public_url: str | None) -> dict[str, Any]:
+    checked_at = datetime.now(timezone.utc).isoformat()
+    if not public_url:
+        return {
+            "configured": False,
+            "public_url": None,
+            "reachable": False,
+            "status_code": None,
+            "latency_ms": None,
+            "error": "No public tunnel URL configured. Set KREUU_PUBLIC_URL or save one below.",
+            "webhook_urls": {},
+            "checked_at": checked_at,
+        }
+
+    import httpx
+
+    started = time.perf_counter()
+    try:
+        async with httpx.AsyncClient(timeout=6.0, follow_redirects=True) as client:
+            resp = await client.get(f"{public_url}/health")
+        latency_ms = round((time.perf_counter() - started) * 1000)
+        ok = 200 <= resp.status_code < 300
+        return {
+            "configured": True,
+            "public_url": public_url,
+            "reachable": ok,
+            "status_code": resp.status_code,
+            "latency_ms": latency_ms,
+            "error": None if ok else f"HTTP {resp.status_code}",
+            "webhook_urls": _webhook_urls(public_url),
+            "checked_at": checked_at,
+        }
+    except Exception as exc:
+        latency_ms = round((time.perf_counter() - started) * 1000)
+        return {
+            "configured": True,
+            "public_url": public_url,
+            "reachable": False,
+            "status_code": None,
+            "latency_ms": latency_ms,
+            "error": f"{type(exc).__name__}: {exc}",
+            "webhook_urls": _webhook_urls(public_url),
+            "checked_at": checked_at,
+        }
 
 
 async def _close_redis_store(store: Any) -> None:
@@ -157,7 +248,26 @@ def create_app(*, webhook_handler: WebhookHandler | None = None) -> FastAPI:
             "conversation_store": getattr(
                 request.app.state, "conversation_store_mode", "memory"
             ),
+            "public_url": _resolve_public_url(),
         }
+
+    @application.get("/health/tunnel")
+    async def tunnel_health_check():
+        """Probe the configured public HTTPS tunnel URL and return webhook endpoints."""
+        return await _probe_tunnel_url(_resolve_public_url())
+
+    @application.post("/health/tunnel")
+    async def update_tunnel_url(body: TunnelUrlUpdate):
+        """Save a public HTTPS tunnel URL (e.g. Cloudflare/ngrok) and probe it."""
+        cleaned = _validate_http_url(body.public_url)
+        if not cleaned:
+            raise HTTPException(
+                status_code=422,
+                detail="public_url must be a valid http:// or https:// URL.",
+            )
+        if "pytest" not in sys.modules:
+            _TUNNEL_URL_FILE.write_text(cleaned + "\n", encoding="utf-8")
+        return await _probe_tunnel_url(cleaned)
 
     @application.get("/health/ready")
     async def readiness_check(request: Request) -> JSONResponse:

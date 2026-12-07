@@ -837,10 +837,21 @@
 
       <!-- Live Webhook Endpoints Panel -->
       <section class="webhooks-night" aria-label="Live webhook endpoints">
-        <h2>Live Webhook Endpoints</h2>
-        <p class="sub">
-          Point Slack Event Subscriptions, Telegram <code>setWebhook</code>, and the Discord Interactions Endpoint at these live routes. KREUU verifies signatures, responds immediately, and dispatches replies asynchronously.
-        </p>
+        <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;">
+          <div>
+            <h2>Live Webhook Endpoints</h2>
+            <p class="sub" style="margin-bottom:0;">
+              Point Slack Event Subscriptions, Telegram <code>setWebhook</code>, and the Discord Interactions Endpoint at these live routes. KREUU verifies signatures, responds immediately, and dispatches replies asynchronously.
+            </p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="tunnel-badge-night" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--star,#F3F1FF);font-size:.82rem;font-weight:600;">
+              <span class="dot-muted" id="tunnel-dot-night"></span>
+              <span id="tunnel-status-night">Checking tunnel…</span>
+            </span>
+            <button type="button" class="btn-copy-night" id="btn-check-tunnel-night">Check Tunnel</button>
+          </div>
+        </div>
         <div class="webhook-list" id="webhook-endpoints-list"></div>
         <div class="webhook-notes">
           <span>AI timeout: 30s (3 retries)</span>
@@ -909,6 +920,7 @@
       let currentOrg = null;
       let installations = [];
       let healthData = null;
+      let liveTunnelUrl = null;
 
       function app() {
         return window.KreuuApp || null;
@@ -1053,7 +1065,7 @@
       }
 
       function renderWebhookEndpoints() {
-        const base = getOriginBase();
+        const base = liveTunnelUrl || getOriginBase();
         const slackUrl = base + '/webhooks/slack';
         const telegramUrl = base + '/webhooks/telegram';
         const discordUrl = base + '/webhooks/discord';
@@ -1114,6 +1126,10 @@
             const p = Array.isArray(data.configured_platforms) ? data.configured_platforms : [];
             platsEl.textContent = p.length ? p.join(', ') : 'Demo / Local mode';
           }
+          if (data && data.public_url && data.public_url !== liveTunnelUrl) {
+            liveTunnelUrl = data.public_url;
+            renderWebhookEndpoints();
+          }
           if (showToast) notify('Backend /health check succeeded!', 'success');
         } catch (err) {
           healthData = null;
@@ -1123,6 +1139,43 @@
           if (storeEl) storeEl.textContent = 'Browser state';
           if (platsEl) platsEl.textContent = 'slack, telegram, discord';
           if (showToast) notify('Backend unreachable — running in local multi-org preview mode.', 'warn');
+        }
+      }
+
+      async function checkTunnel(showToast) {
+        const dotEl = document.getElementById('tunnel-dot-night');
+        const txtEl = document.getElementById('tunnel-status-night');
+        if (txtEl && showToast) txtEl.textContent = 'Probing tunnel…';
+        try {
+          const data = await apiCall('/health/tunnel');
+          if (data && data.configured && data.public_url) {
+            liveTunnelUrl = data.public_url;
+            renderWebhookEndpoints();
+            if (dotEl) dotEl.className = data.reachable ? 'dot-live' : 'dot-warn';
+            if (txtEl) {
+              txtEl.textContent = data.reachable
+                ? ('Tunnel Online · ' + data.latency_ms + 'ms')
+                : ('Tunnel Unreachable (' + (data.error || 'offline') + ')');
+            }
+            if (showToast) {
+              notify(
+                data.reachable
+                  ? 'Tunnel reachable (' + data.latency_ms + 'ms): ' + data.public_url
+                  : 'Tunnel configured but unreachable: ' + (data.error || 'offline'),
+                data.reachable ? 'success' : 'warn'
+              );
+            }
+          } else {
+            liveTunnelUrl = null;
+            renderWebhookEndpoints();
+            if (dotEl) dotEl.className = 'dot-muted';
+            if (txtEl) txtEl.textContent = 'Local only (no tunnel)';
+            if (showToast) notify('No public tunnel configured — using local origin URLs.', 'info');
+          }
+        } catch (_err) {
+          if (dotEl) dotEl.className = 'dot-warn';
+          if (txtEl) txtEl.textContent = 'Tunnel check unavailable';
+          if (showToast) notify('Could not reach /health/tunnel.', 'warn');
         }
       }
 
@@ -1557,6 +1610,11 @@
           }
         });
 
+        const checkTunnelNightBtn = document.getElementById('btn-check-tunnel-night');
+        if (checkTunnelNightBtn) {
+          checkTunnelNightBtn.addEventListener('click', () => checkTunnel(true));
+        }
+
         document.querySelectorAll('.connect-modal-backdrop').forEach(backdrop => {
           backdrop.addEventListener('click', (e) => {
             if (e.target === backdrop) backdrop.classList.remove('open');
@@ -1571,6 +1629,7 @@
         renderWebhookEndpoints();
         bindEvents();
         pingHealth(false);
+        checkTunnel(false);
         if (app() && app().ready) {
           syncOrg(app().getActiveOrg());
         } else {

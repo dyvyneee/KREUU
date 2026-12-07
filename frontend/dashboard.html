@@ -461,6 +461,23 @@
               <div class="health-cell-val" id="health-store">—</div>
             </div>
           </div>
+
+          <div class="health-cell" style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div style="display:flex;flex-direction:column;gap:4px;min-width:220px;">
+              <span class="health-cell-label">Public HTTPS Tunnel <span class="mono muted">/health/tunnel</span></span>
+              <div class="health-cell-val" style="flex-wrap:wrap;gap:8px;">
+                <span class="status-pill" id="tunnel-status-pill">
+                  <span class="status-dot degraded" id="tunnel-dot"></span>
+                  <span id="tunnel-status-text">Checking tunnel…</span>
+                </span>
+                <a id="tunnel-url-link" class="code-pill" href="#" target="_blank" rel="noopener noreferrer" style="display:none;text-decoration:none;">—</a>
+              </div>
+            </div>
+            <div class="row" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-soft btn-sm" id="btn-copy-tunnel" style="display:none;">Copy URL</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btn-check-tunnel">Check Tunnel</button>
+            </div>
+          </div>
         </section>
 
         <!-- Quick-Launch Links -->
@@ -836,6 +853,61 @@
         }
       }
 
+      let lastTunnelUrl = null;
+
+      function renderTunnel(data) {
+        const dot = document.getElementById('tunnel-dot');
+        const txt = document.getElementById('tunnel-status-text');
+        const link = document.getElementById('tunnel-url-link');
+        const copyBtn = document.getElementById('btn-copy-tunnel');
+        if (!dot || !txt || !link || !copyBtn) return;
+
+        if (!data || !data.configured || !data.public_url) {
+          lastTunnelUrl = null;
+          dot.className = 'status-dot degraded';
+          txt.textContent = 'Not configured';
+          link.style.display = 'none';
+          copyBtn.style.display = 'none';
+          return;
+        }
+
+        lastTunnelUrl = data.public_url;
+        link.textContent = data.public_url;
+        link.href = data.public_url + '/app/dashboard.html';
+        link.style.display = 'inline-flex';
+        copyBtn.style.display = 'inline-flex';
+
+        if (data.reachable) {
+          dot.className = 'status-dot online';
+          txt.textContent = 'Online' + (data.latency_ms != null ? ' · ' + data.latency_ms + 'ms' : '');
+        } else {
+          dot.className = 'status-dot degraded';
+          txt.textContent = 'Unreachable' + (data.error ? ' (' + data.error + ')' : '');
+        }
+      }
+
+      async function probeTunnel(showToast) {
+        const txt = document.getElementById('tunnel-status-text');
+        if (txt && showToast) txt.textContent = 'Probing tunnel…';
+        try {
+          const data = await apiFetch('/health/tunnel');
+          renderTunnel(data);
+          if (showToast) {
+            notify(
+              data.reachable
+                ? 'Public tunnel is live (' + data.latency_ms + 'ms): ' + data.public_url
+                : (data.configured ? 'Tunnel unreachable: ' + (data.error || 'offline') : 'No public tunnel configured yet.'),
+              data.reachable ? 'success' : 'warn'
+            );
+          }
+          return data;
+        } catch (_err) {
+          renderTunnel(null);
+          if (showToast) notify('Could not probe /health/tunnel.', 'warn');
+          return null;
+        }
+      }
+
       function renderOrgHero(org) {
         const slug = org.slug || 'workspace';
         const ns = org.isolation_namespace || ('platform:' + slug + '-<group>');
@@ -1081,7 +1153,8 @@
           apiFetch('/api/orgs/' + orgId + '/integrations'),
           apiFetch('/api/orgs/' + orgId + '/conversations'),
           apiFetch('/api/orgs/' + orgId + '/decisions'),
-          apiFetch('/api/orgs/' + orgId + '/usage')
+          apiFetch('/api/orgs/' + orgId + '/usage'),
+          probeTunnel(false)
         ]);
 
         if (mySeq !== renderSeq) return;
@@ -1121,6 +1194,28 @@
         if (pingBtn) {
           pingBtn.addEventListener('click', function () {
             probeHealth(true);
+            probeTunnel(false);
+          });
+        }
+
+        const checkTunnelBtn = document.getElementById('btn-check-tunnel');
+        if (checkTunnelBtn) {
+          checkTunnelBtn.addEventListener('click', function () {
+            probeTunnel(true);
+          });
+        }
+
+        const copyTunnelBtn = document.getElementById('btn-copy-tunnel');
+        if (copyTunnelBtn) {
+          copyTunnelBtn.addEventListener('click', function () {
+            if (!lastTunnelUrl) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(lastTunnelUrl).then(function () {
+                notify('Copied tunnel URL: ' + lastTunnelUrl, 'success');
+              }).catch(function () {
+                notify('Tunnel URL: ' + lastTunnelUrl, 'info');
+              });
+            }
           });
         }
 

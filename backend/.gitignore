@@ -1,5 +1,6 @@
 # Backend environment
 .env
+.tunnel_url
 
 # Testing
 .pytest_cache/

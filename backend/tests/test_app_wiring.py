@@ -157,3 +157,23 @@ def test_wired_app_delivers_reply_via_injected_handler():
 
     assert len(fake_http.calls) == 1
     assert fake_http.calls[0].json["text"] == "Wired and ready!"
+
+
+def test_tunnel_health_endpoint_unconfigured_and_validation(monkeypatch):
+    monkeypatch.delenv("KREUU_PUBLIC_URL", raising=False)
+    monkeypatch.setenv("KREUU_MODEL_PROVIDER", "fake")
+
+    with TestClient(create_app()) as client:
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.json()["public_url"] is None
+
+        tunnel = client.get("/health/tunnel")
+        assert tunnel.status_code == 200
+        body = tunnel.json()
+        assert body["configured"] is False
+        assert body["reachable"] is False
+        assert body["webhook_urls"] == {}
+
+        bad = client.post("/health/tunnel", json={"public_url": "not-a-url"})
+        assert bad.status_code == 422
