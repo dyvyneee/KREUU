@@ -10,6 +10,7 @@ from sqlalchemy.orm import declarative_base
 
 from app.core.config import settings
 
+
 DATABASE_URL = URL.create(
     drivername="postgresql+asyncpg",
     username=settings.DB_USER,
@@ -29,6 +30,9 @@ AsyncSessionLocal = async_sessionmaker(
     expire_on_commit=False,
     autoflush=False,
 )
+
+# Kept so existing imports of SessionLocal still work.
+SessionLocal = AsyncSessionLocal
 
 Base = declarative_base()
 

@@ -10,10 +10,16 @@ async def main() -> None:
         async with engine.connect() as connection:
             result = await connection.execute(text("SELECT version()"))
             version = result.scalar_one()
+
+        print("DATABASE CONNECTION SUCCESSFUL!")
+        print(f"PostgreSQL version: {version}")
+
+    except Exception as error:
+        print("DATABASE CONNECTION FAILED!")
+        print(f"Error: {error}")
+
     finally:
         await engine.dispose()
-
-    print(f"Database connected successfully: {version}")
 
 
 if __name__ == "__main__":
