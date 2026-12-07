@@ -11,7 +11,7 @@ from app.services.exceptions import (
     UpstreamTimeoutError,
     WebhookVerificationError,
 )
-from app.services.resilience import RetryPolicy, execute_with_retry
+from app.services.resilience import RetryPolicy, execute_with_retry, is_retryable_exception
 
 
 def run(coro):
@@ -123,3 +123,44 @@ def test_chunk_message_handles_unbroken_long_token():
     chunks = chunk_message(token, max_length=20)
 
     assert chunks == ["A" * 20, "A" * 20, "A" * 15]
+
+
+def test_provider_timeout_and_transient_status_errors_are_retryable():
+    class APITimeoutError(Exception):
+        pass
+
+    class APIConnectionError(Exception):
+        pass
+
+    class SDKStatusError(Exception):
+        def __init__(self, status_code: int) -> None:
+            self.status_code = status_code
+
+    assert is_retryable_exception(APITimeoutError("timed out")) is True
+    assert is_retryable_exception(APIConnectionError("connection dropped")) is True
+    for code in (408, 429, 500, 502, 503, 504, 529):
+        assert is_retryable_exception(SDKStatusError(code)) is True
+    for code in (400, 401, 403, 404, 422):
+        assert is_retryable_exception(SDKStatusError(code)) is False
+
+
+def test_anthropic_timeout_retries_and_recovers():
+    anthropic = pytest.importorskip("anthropic")
+    httpx = pytest.importorskip("httpx")
+    attempts = 0
+
+    async def fake_sleep(_: float) -> None:
+        return None
+
+    async def flaky_ai() -> str:
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise anthropic.APITimeoutError(request=httpx.Request("POST", "https://api.anthropic.com/v1/messages"))
+        return "recovered"
+
+    policy = RetryPolicy(max_attempts=3, base_delay_seconds=0.0, jitter_ratio=0.0)
+    result = run(execute_with_retry("claude", flaky_ai, policy=policy, sleep_func=fake_sleep))
+
+    assert result == "recovered"
+    assert attempts == 2

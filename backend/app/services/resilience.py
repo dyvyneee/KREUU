@@ -116,13 +116,31 @@ class RetryPolicy:
         return max(0.0, capped + random.uniform(-jitter, jitter))
 
 
+_RETRYABLE_STATUS_CODES = frozenset({408, 409, 429, 500, 502, 503, 504, 529})
+_RETRYABLE_EXCEPTION_NAMES = frozenset(
+    {
+        "APITimeoutError",
+        "APIConnectionError",
+        "TimeoutException",
+        "NetworkError",
+        "ConnectError",
+        "ReadError",
+        "WriteError",
+        "RemoteProtocolError",
+    }
+)
+
+
 def is_retryable_exception(exc: BaseException) -> bool:
     """Return True if an exception represents a transient failure safe to retry."""
     if isinstance(exc, KreuuServiceError):
         return exc.retryable
     if isinstance(exc, (TimeoutError, asyncio.TimeoutError, ConnectionError, OSError)):
         return True
-    return False
+    status_code = getattr(exc, "status_code", None)
+    if isinstance(status_code, int):
+        return status_code in _RETRYABLE_STATUS_CODES
+    return any(cls.__name__ in _RETRYABLE_EXCEPTION_NAMES for cls in type(exc).__mro__)
 
 
 async def execute_with_retry(

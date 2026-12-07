@@ -68,7 +68,9 @@ DEFAULT_JOB_RETRY_POLICY = JobRetryPolicy()
 
 
 def failure_text(exc: BaseException) -> str:
-    if isinstance(exc, UpstreamTimeoutError):
+    if isinstance(exc, (UpstreamTimeoutError, TimeoutError, asyncio.TimeoutError)) or any(
+        cls.__name__ in {"APITimeoutError", "TimeoutException"} for cls in type(exc).__mro__
+    ):
         return TIMEOUT_REPLY_TEXT
     return FAILURE_REPLY_TEXT
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 from typing import Literal
 
@@ -11,12 +13,23 @@ from sqlalchemy.engine import URL
 
 _BACKEND_DIR = Path(__file__).resolve().parents[2]
 _ENV_FILE = _BACKEND_DIR / ".env"
+_ENV_LOADED = False
 
 
-def load_env() -> None:
-    """Load `backend/.env` into `os.environ` without overriding existing variables."""
+def load_env(*, force: bool = False) -> None:
+    """Load `backend/.env` once into `os.environ` without overriding existing vars.
+
+    Skipped automatically under pytest (unless `force=True`) so a developer's
+    local `.env` credentials never leak into isolated test runs.
+    """
+    global _ENV_LOADED
+    if _ENV_LOADED and not force:
+        return
+    if not force and ("pytest" in sys.modules or os.getenv("KREUU_SKIP_DOTENV") == "1"):
+        return
     if _ENV_FILE.is_file():
         load_dotenv(_ENV_FILE, override=False)
+    _ENV_LOADED = True
 
 
 # Populate `os.environ` once on import so modules using `os.getenv(...)`
