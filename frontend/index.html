@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KREUU — Collaborative AI Teammate</title>
+  <meta http-equiv="refresh" content="0; url=kreuu-website.html">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <style>
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background: linear-gradient(155deg, #100F2A 0%, #1B1A40 60%, #26245A 100%);
+      color: var(--star);
+      text-align: center;
+    }
+    .entry-box {
+      max-width: 440px;
+      padding: 36px 30px;
+      border-radius: 26px;
+      background: rgba(243, 241, 255, .06);
+      border: 1px solid rgba(243, 241, 255, .14);
+      box-shadow: 0 28px 60px -24px rgba(0, 0, 0, .6);
+    }
+    .entry-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 22px;
+    }
+  </style>
+</head>
+<body>
+  <main class="entry-box">
+    <p class="kicker" style="color:var(--leaf);justify-content:center">KREUU</p>
+    <h1 class="display" style="font-size:1.7rem;color:var(--star)">Opening KREUU…</h1>
+    <p class="muted" style="color:var(--night-muted);margin-top:10px">
+      Redirecting you to the KREUU experience. Choose a destination below if nothing happens.
+    </p>
+    <div class="entry-actions">
+      <a class="btn btn-lime" href="kreuu-website.html">Visit Website</a>
+      <a class="btn btn-ghost-night" href="dashboard.html">Open Dashboard</a>
+      <a class="btn btn-ghost-night" href="auth.html">Sign In</a>
+    </div>
+  </main>
+  <script>
+    window.location.replace('kreuu-website.html');
+  </script>
+</body>
+</html>

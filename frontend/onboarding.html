@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Set Up Organisation — KREUU</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5/full.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/app.js" defer></script>
+  <style>
+    .ob-logo {
+      height: 38px;
+      width: auto;
+      color: var(--ink);
+    }
+    .ob-step-pane[hidden] {
+      display: none;
+    }
+    .ob-step-head {
+      margin-bottom: 22px;
+    }
+    .ob-step-head h1 {
+      font-size: clamp(1.4rem, 2.5vw, 1.95rem);
+      margin-bottom: 6px;
+    }
+    .plan-price {
+      font-family: var(--display);
+      font-size: 1.35rem;
+      font-weight: 600;
+      margin: 4px 0;
+    }
+    .plan-meta {
+      font-size: .82rem;
+      color: var(--muted);
+      margin: 0;
+      padding-left: 16px;
+    }
+    .invite-list {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .invite-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--rule);
+    }
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 640px) {
+      .platform-grid { grid-template-columns: 1fr; }
+    }
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: 16px;
+      background: var(--night);
+      color: var(--star);
+    }
+    @media (max-width: 680px) {
+      .summary-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    .summary-strip small {
+      display: block;
+      font-size: .72rem;
+      color: var(--night-muted);
+      text-transform: uppercase;
+      letter-spacing: .05em;
+    }
+    .summary-strip strong {
+      display: block;
+      font-size: .92rem;
+      color: var(--leaf);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .webhook-preview {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--night);
+      color: var(--star);
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    .webhook-preview code {
+      font-family: var(--mono);
+      font-size: .82rem;
+      color: var(--leaf);
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body class="auth-body">
+  <div class="wizard-shell">
+    <header class="wizard-topbar">
+      <a href="kreuu-website.html" aria-label="KREUU Home" style="display:inline-flex;align-items:center">
+        <svg class="ob-logo" viewBox="32 32 386 172"><use href="#kreuu-logo"/></svg>
+      </a>
+      <div class="row">
+        <a class="btn btn-ghost btn-sm" href="dashboard.html">Skip to Dashboard</a>
+        <a class="btn btn-soft btn-sm" href="auth.html">Sign In</a>
+      </div>
+    </header>
+
+    <nav class="wizard-steps" aria-label="Setup steps" id="wizard-steps">
+      <button type="button" class="wizard-step-pill active" data-step-pill="1">
+        <span class="step-num">1</span><span>Organisation</span>
+      </button>
+      <button type="button" class="wizard-step-pill" data-step-pill="2">
+        <span class="step-num">2</span><span>Plan &amp; AI</span>
+      </button>
+      <button type="button" class="wizard-step-pill" data-step-pill="3">
+        <span class="step-num">3</span><span>Invite Team</span>
+      </button>
+      <button type="button" class="wizard-step-pill" data-step-pill="4">
+        <span class="step-num">4</span><span>First Platform</span>
+      </button>
+    </nav>
+
+    <div class="alert alert-danger" id="ob-error" style="display:none;margin-bottom:16px" role="alert">
+      <span id="ob-error-text"></span>
+    </div>
+
+    <main class="wizard-card">
+      <!-- STEP 1: Create Organisation -->
+      <section class="ob-step-pane" data-step="1">
+        <div class="ob-step-head">
+          <p class="kicker">Step 1 of 4</p>
+          <h1 class="display">Create your organisation</h1>
+          <p class="muted">Every organisation on KREUU has its own isolated tenant boundary, RBAC team directory, AI model defaults, and decision ledger.</p>
+        </div>
+
+        <div class="field">
+          <label class="label" for="ob-name">Organisation name</label>
+          <input class="input" id="ob-name" type="text" required minlength="2" maxlength="80" placeholder="e.g. ChowKart, Acme Labs, Miva Builders">
+          <div class="error-text" id="ob-name-err"></div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label class="label" for="ob-slug">Workspace slug</label>
+            <input class="input mono" id="ob-slug" type="text" required placeholder="chowkart">
+            <span class="help">Lowercase letters, numbers, and hyphens only.</span>
+            <div class="error-text" id="ob-slug-err"></div>
+          </div>
+          <div class="field">
+            <label class="label" for="ob-domain">Verified email domain <span class="muted">(optional)</span></label>
+            <input class="input" id="ob-domain" type="text" placeholder="chowkart.io">
+            <span class="help">Used for domain verification &amp; SSO rules.</span>
+          </div>
+        </div>
+
+        <div class="isolation-banner" style="margin-top:16px">
+          <span><strong>Strict Tenant Isolation:</strong> Every group thread will be scoped under <span class="code-pill" id="ob-iso-preview">slack:your-org-&lt;channel&gt;</span></span>
+          <span class="badge badge-lime">Zero Cross-Org Leakage</span>
+        </div>
+      </section>
+
+      <!-- STEP 2: Plan & AI Model Defaults -->
+      <section class="ob-step-pane" data-step="2" hidden>
+        <div class="ob-step-head">
+          <p class="kicker">Step 2 of 4</p>
+          <h1 class="display">Choose plan &amp; AI defaults</h1>
+          <p class="muted">Select a workspace tier and default LLM provider. You can change plans or attach a Bring-Your-Own API key anytime in Billing.</p>
+        </div>
+
+        <div class="radio-grid" style="margin-bottom:22px" id="ob-plan-grid">
+          <label class="radio-card">
+            <input type="radio" name="ob_plan" value="free">
+            <span class="badge badge-muted" style="width:max-content">Starter</span>
+            <div class="plan-price">$0 <span class="muted" style="font-family:var(--sans);font-size:.82rem">/mo</span></div>
+            <ul class="plan-meta">
+              <li>500 AI replies / month</li>
+              <li>Up to 5 seats &amp; 3 channels</li>
+              <li>30-day decision memory</li>
+            </ul>
+          </label>
+          <label class="radio-card selected">
+            <input type="radio" name="ob_plan" value="pro" checked>
+            <span class="badge badge-lime" style="width:max-content">Pro · Recommended</span>
+            <div class="plan-price">$49 <span class="muted" style="font-family:var(--sans);font-size:.82rem">/mo</span></div>
+            <ul class="plan-meta">
+              <li>10,000 AI replies / month</li>
+              <li>25 seats &amp; 20 channels</li>
+              <li>90-day ledger &amp; multi-platform</li>
+            </ul>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="ob_plan" value="enterprise">
+            <span class="badge badge-violet" style="width:max-content">Enterprise</span>
+            <div class="plan-price">$299 <span class="muted" style="font-family:var(--sans);font-size:.82rem">/mo</span></div>
+            <ul class="plan-meta">
+              <li>100,000 replies + BYOK</li>
+              <li>SAML SSO &amp; RBAC audit</li>
+              <li>365-day retention SLA</li>
+            </ul>
+          </label>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label class="label" for="ob-provider">Default AI provider</label>
+            <select class="select" id="ob-provider">
+              <option value="anthropic" selected>Anthropic Claude (Recommended)</option>
+              <option value="openai">OpenAI GPT</option>
+              <option value="gemini">Google Gemini</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="ob-model">Default model</label>
+            <select class="select" id="ob-model"></select>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 3: Invite Team Members -->
+      <section class="ob-step-pane" data-step="3" hidden>
+        <div class="ob-step-head">
+          <p class="kicker">Step 3 of 4</p>
+          <h1 class="display">Invite your team</h1>
+          <p class="muted">Assign role-based access control (Admin, Member, Viewer). You will be added automatically as Owner.</p>
+        </div>
+
+        <div class="card-soft" style="margin-bottom:16px">
+          <div class="field-row" style="margin-bottom:10px">
+            <div class="field" style="margin-bottom:0">
+              <label class="label" for="inv-email">Teammate email</label>
+              <input class="input" id="inv-email" type="email" placeholder="teammate@company.com">
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label class="label" for="inv-name">Display name <span class="muted">(optional)</span></label>
+              <input class="input" id="inv-name" type="text" placeholder="e.g. Dami">
+            </div>
+          </div>
+          <div class="row">
+            <select class="select" id="inv-role" style="max-width:210px">
+              <option value="admin">Admin — manage integrations &amp; agents</option>
+              <option value="member" selected>Member — use KREUU &amp; view ledgers</option>
+              <option value="viewer">Viewer — read-only decision audit</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-add-invite">+ Add Teammate</button>
+          </div>
+          <div class="error-text" id="inv-err" style="margin-top:6px"></div>
+        </div>
+
+        <div>
+          <h2 class="section-title" style="font-size:.92rem">Members to provision (<span id="inv-count">1</span>)</h2>
+          <ul class="invite-list" id="invite-list"></ul>
+        </div>
+      </section>
+
+      <!-- STEP 4: Connect First Platform -->
+      <section class="ob-step-pane" data-step="4" hidden>
+        <div class="ob-step-head">
+          <p class="kicker">Step 4 of 4</p>
+          <h1 class="display">Connect your first group chat</h1>
+          <p class="muted">Bind a Slack workspace, Telegram group bot, or Discord server now — or skip and connect later from the Integrations Hub.</p>
+        </div>
+
+        <div class="platform-grid" id="ob-platform-grid">
+          <label class="radio-card selected">
+            <input type="radio" name="ob_platform" value="slack" checked>
+            <div class="row-between">
+              <span class="platform-badge slack">Slack</span>
+              <span class="badge badge-lime">OAuth + Events</span>
+            </div>
+            <strong style="margin-top:4px">Slack Workspace</strong>
+            <span class="help">Multi-workspace Events API &amp; cold-start channel backfill.</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="ob_platform" value="telegram">
+            <div class="row-between">
+              <span class="platform-badge telegram">Telegram</span>
+              <span class="badge badge-cyan">Bot Webhook</span>
+            </div>
+            <strong style="margin-top:4px">Telegram Group Bot</strong>
+            <span class="help">Secret-token verified webhook for supergroups.</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="ob_platform" value="discord">
+            <div class="row-between">
+              <span class="platform-badge discord">Discord</span>
+              <span class="badge badge-violet">/kreuu + Gateway</span>
+            </div>
+            <strong style="margin-top:4px">Discord Guild</strong>
+            <span class="help">Ed25519 Interactions Endpoint + Gateway mentions.</span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="ob_platform" value="none">
+            <div class="row-between">
+              <span class="badge badge-muted">Skip for now</span>
+            </div>
+            <strong style="margin-top:4px">Connect later</strong>
+            <span class="help">Go straight to the dashboard and connect platforms anytime.</span>
+          </label>
+        </div>
+
+        <div id="ob-platform-fields" class="card-soft">
+          <div class="field-row">
+            <div class="field">
+              <label class="label" for="ob-plat-label">Connection label</label>
+              <input class="input" id="ob-plat-label" placeholder="e.g. Engineering Workspace">
+            </div>
+            <div class="field">
+              <label class="label" for="ob-plat-ext-id" id="ob-plat-id-label">Workspace Team ID</label>
+              <input class="input mono" id="ob-plat-ext-id" placeholder="e.g. T0CM2SEF3PF">
+            </div>
+          </div>
+          <div class="webhook-preview">
+            <div>
+              <div style="font-size:.74rem;color:var(--night-muted)">Webhook Endpoint URL</div>
+              <code id="ob-webhook-url">http://127.0.0.1:8000/webhooks/slack</code>
+            </div>
+            <button type="button" class="btn btn-lime btn-sm" id="btn-copy-webhook">Copy URL</button>
+          </div>
+        </div>
+
+        <div class="summary-strip" id="ob-summary">
+          <div><small>Organisation</small><strong id="sum-org">—</strong></div>
+          <div><small>Plan &amp; Model</small><strong id="sum-plan">—</strong></div>
+          <div><small>Team Seats</small><strong id="sum-team">—</strong></div>
+          <div><small>First Platform</small><strong id="sum-plat">—</strong></div>
+        </div>
+      </section>
+
+      <div class="wizard-actions">
+        <button type="button" class="btn btn-ghost" id="btn-back" disabled>&larr; Back</button>
+        <div class="row">
+          <span class="muted" id="ob-step-status" style="font-size:.84rem">Step 1 of 4</span>
+          <button type="button" class="btn btn-primary" id="btn-next">Continue &rarr;</button>
+          <button type="button" class="btn btn-ai" id="btn-finish" hidden>Launch Organisation &rarr;</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const MODEL_OPTIONS = {
+        anthropic: [
+          { value: 'claude-sonnet-4-20250514', label: 'Claude Sonnet 4 (Balanced)' },
+          { value: 'claude-3-5-haiku-latest', label: 'Claude 3.5 Haiku (Fast)' },
+          { value: 'claude-opus-4-20250514', label: 'Claude Opus 4 (Deep Reasoning)' },
+        ],
+        openai: [
+          { value: 'gpt-4o', label: 'GPT-4o (Balanced)' },
+          { value: 'gpt-4o-mini', label: 'GPT-4o mini (Fast)' },
+          { value: 'o3-mini', label: 'o3-mini (Reasoning)' },
+        ],
+        gemini: [
+          { value: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Reasoning)' },
+          { value: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Fast & Balanced)' },
+        ],
+      };
+
+      const PLATFORM_META = {
+        slack: { idLabel: 'Slack Team ID', placeholder: 'T0CM2SEF3PF', defaultLabel: 'Slack Workspace' },
+        telegram: { idLabel: 'Telegram Chat / Bot ID', placeholder: '-1006051999802', defaultLabel: 'Telegram Group Bot' },
+        discord: { idLabel: 'Discord Guild ID', placeholder: '118822994455667788', defaultLabel: 'Discord Server' },
+      };
+
+      let step = 1;
+      let slugManuallyEdited = false;
+      const pendingInvites = [];
+
+      const nameInput = document.getElementById('ob-name');
+      const slugInput = document.getElementById('ob-slug');
+      const domainInput = document.getElementById('ob-domain');
+      const isoPreview = document.getElementById('ob-iso-preview');
+      const providerSelect = document.getElementById('ob-provider');
+      const modelSelect = document.getElementById('ob-model');
+      const platFields = document.getElementById('ob-platform-fields');
+      const platLabelInput = document.getElementById('ob-plat-label');
+      const platExtIdInput = document.getElementById('ob-plat-ext-id');
+      const platIdLabel = document.getElementById('ob-plat-id-label');
+      const webhookUrlEl = document.getElementById('ob-webhook-url');
+      const errorBox = document.getElementById('ob-error');
+      const errorText = document.getElementById('ob-error-text');
+
+      const btnBack = document.getElementById('btn-back');
+      const btnNext = document.getElementById('btn-next');
+      const btnFinish = document.getElementById('btn-finish');
+      const stepStatus = document.getElementById('ob-step-status');
+
+      function showError(msg) {
+        if (!msg) {
+          errorBox.style.display = 'none';
+          errorText.textContent = '';
+          return;
+        }
+        errorText.textContent = msg;
+        errorBox.style.display = 'flex';
+      }
+
+      function populateModels() {
+        const provider = providerSelect.value;
+        const list = MODEL_OPTIONS[provider] || MODEL_OPTIONS.anthropic;
+        modelSelect.innerHTML = list
+          .map((m) => '<option value="' + window.KreuuApp.escapeHtml(m.value) + '">' + window.KreuuApp.escapeHtml(m.label) + '</option>')
+          .join('');
+      }
+      providerSelect.addEventListener('change', populateModels);
+      populateModels();
+
+      // Auto-slug from org name
+      slugInput.addEventListener('input', function () {
+        slugManuallyEdited = true;
+        const s = slugInput.value.trim() || 'your-org';
+        isoPreview.textContent = 'slack:' + s + '-<channel>';
+      });
+      nameInput.addEventListener('input', function () {
+        if (!slugManuallyEdited) {
+          const s = window.KreuuApp.slugify(nameInput.value);
+          slugInput.value = nameInput.value.trim() ? s : '';
+        }
+        const previewSlug = slugInput.value.trim() || 'your-org';
+        isoPreview.textContent = 'slack:' + previewSlug + '-<channel>';
+      });
+
+      // Highlight selected radio cards
+      function wireRadioCards(containerId, onChange) {
+        const container = document.getElementById(containerId);
+        container.querySelectorAll('input[type="radio"]').forEach(function (radio) {
+          radio.addEventListener('change', function () {
+            container.querySelectorAll('.radio-card').forEach((c) => c.classList.remove('selected'));
+            radio.closest('.radio-card').classList.add('selected');
+            if (onChange) onChange(radio.value);
+          });
+        });
+      }
+      wireRadioCards('ob-plan-grid');
+      wireRadioCards('ob-platform-grid', updatePlatformUI);
+
+      function getSelectedPlan() {
+        const checked = document.querySelector('input[name="ob_plan"]:checked');
+        return checked ? checked.value : 'pro';
+      }
+
+      function getSelectedPlatform() {
+        const checked = document.querySelector('input[name="ob_platform"]:checked');
+        return checked ? checked.value : 'slack';
+      }
+
+      function updatePlatformUI() {
+        const plat = getSelectedPlatform();
+        if (plat === 'none') {
+          platFields.style.display = 'none';
+        } else {
+          platFields.style.display = 'block';
+          const meta = PLATFORM_META[plat] || PLATFORM_META.slack;
+          platIdLabel.textContent = meta.idLabel;
+          platExtIdInput.placeholder = meta.placeholder;
+          if (!platLabelInput.value.trim()) {
+            const orgName = nameInput.value.trim();
+            platLabelInput.placeholder = (orgName ? orgName + ' ' : '') + meta.defaultLabel;
+          }
+          const origin = window.location.protocol.startsWith('http') ? window.location.origin : 'http://127.0.0.1:8000';
+          webhookUrlEl.textContent = origin + '/webhooks/' + plat;
+        }
+        updateSummary();
+      }
+
+      document.getElementById('btn-copy-webhook').addEventListener('click', function () {
+        window.KreuuApp.copyText(webhookUrlEl.textContent, 'Webhook URL');
+      });
+
+      // Team Invites
+      function renderInvites() {
+        const listEl = document.getElementById('invite-list');
+        const user = window.KreuuApp.getUser() || { display_name: 'You', email: 'owner@kreuu.site' };
+        const esc = window.KreuuApp.escapeHtml;
+
+        let html =
+          '<li class="invite-item">' +
+            '<div class="row">' +
+              '<span class="avatar avatar-sm">' + esc(window.KreuuApp.initials(user.display_name)) + '</span>' +
+              '<div><strong>' + esc(user.display_name) + '</strong><div class="help">' + esc(user.email) + '</div></div>' +
+            '</div>' +
+            '<span class="badge badge-night">Owner</span>' +
+          '</li>';
+
+        pendingInvites.forEach(function (inv, idx) {
+          html +=
+            '<li class="invite-item">' +
+              '<div class="row">' +
+                '<span class="avatar avatar-sm">' + esc(window.KreuuApp.initials(inv.display_name)) + '</span>' +
+                '<div><strong>' + esc(inv.display_name) + '</strong><div class="help">' + esc(inv.email) + '</div></div>' +
+              '</div>' +
+              '<div class="row">' +
+                '<span class="badge badge-violet">' + esc(inv.role) + '</span>' +
+                '<button type="button" class="btn btn-ghost btn-sm" data-remove-inv="' + idx + '">Remove</button>' +
+              '</div>' +
+            '</li>';
+        });
+
+        listEl.innerHTML = html;
+        document.getElementById('inv-count').textContent = String(1 + pendingInvites.length);
+
+        listEl.querySelectorAll('[data-remove-inv]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const idx = Number(btn.getAttribute('data-remove-inv'));
+            pendingInvites.splice(idx, 1);
+            renderInvites();
+          });
+        });
+      }
+
+      document.getElementById('btn-add-invite').addEventListener('click', function () {
+        const emailEl = document.getElementById('inv-email');
+        const nameEl = document.getElementById('inv-name');
+        const roleEl = document.getElementById('inv-role');
+        const errEl = document.getElementById('inv-err');
+        errEl.textContent = '';
+
+        const email = emailEl.value.trim().toLowerCase();
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          errEl.textContent = 'Enter a valid teammate email address.';
+          return;
+        }
+        if (pendingInvites.some((i) => i.email === email)) {
+          errEl.textContent = 'That teammate is already in your invite list.';
+          return;
+        }
+        const rawName = nameEl.value.trim() || email.split('@')[0];
+        const displayName = rawName.length >= 2 ? rawName : rawName + ' (Member)';
+        pendingInvites.push({ email, display_name: displayName, role: roleEl.value });
+        emailEl.value = '';
+        nameEl.value = '';
+        renderInvites();
+      });
+
+      function updateSummary() {
+        const orgName = nameInput.value.trim() || 'Untitled Org';
+        const slug = slugInput.value.trim() || window.KreuuApp.slugify(orgName);
+        document.getElementById('sum-org').textContent = orgName + ' (' + slug + ')';
+        document.getElementById('sum-plan').textContent = getSelectedPlan().toUpperCase() + ' · ' + providerSelect.value;
+        document.getElementById('sum-team').textContent = (1 + pendingInvites.length) + ' member(s)';
+        const plat = getSelectedPlatform();
+        document.getElementById('sum-plat').textContent = plat === 'none' ? 'Skip for now' : plat.toUpperCase();
+      }
+
+      function validateStep(n) {
+        showError('');
+        if (n === 1) {
+          const nameErr = document.getElementById('ob-name-err');
+          const slugErr = document.getElementById('ob-slug-err');
+          nameErr.textContent = '';
+          slugErr.textContent = '';
+          let ok = true;
+          if (nameInput.value.trim().length < 2) {
+            nameErr.textContent = 'Organisation name must be at least 2 characters.';
+            ok = false;
+          }
+          const slugVal = slugInput.value.trim();
+          if (!/^[a-z0-9][a-z0-9-]{1,47}$/.test(slugVal)) {
+            slugErr.textContent = 'Use 2–48 lowercase letters, numbers, or hyphens.';
+            ok = false;
+          }
+          return ok;
+        }
+        return true;
+      }
+
+      function goToStep(target) {
+        step = Math.max(1, Math.min(4, target));
+        document.querySelectorAll('.ob-step-pane').forEach(function (pane) {
+          pane.hidden = Number(pane.getAttribute('data-step')) !== step;
+        });
+        document.querySelectorAll('[data-step-pill]').forEach(function (pill) {
+          const n = Number(pill.getAttribute('data-step-pill'));
+          pill.classList.toggle('active', n === step);
+          pill.classList.toggle('done', n < step);
+        });
+        btnBack.disabled = step === 1;
+        btnNext.hidden = step === 4;
+        btnFinish.hidden = step !== 4;
+        stepStatus.textContent = 'Step ' + step + ' of 4';
+        if (step === 3) renderInvites();
+        if (step === 4) updatePlatformUI();
+      }
+
+      document.querySelectorAll('[data-step-pill]').forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          const target = Number(pill.getAttribute('data-step-pill'));
+          if (target < step || validateStep(step)) goToStep(target);
+        });
+      });
+
+      btnBack.addEventListener('click', () => goToStep(step - 1));
+      btnNext.addEventListener('click', function () {
+        if (validateStep(step)) goToStep(step + 1);
+      });
+
+      // Final provisioning: POST /api/orgs -> POST /members -> POST /integrations
+      btnFinish.addEventListener('click', async function () {
+        showError('');
+        btnFinish.disabled = true;
+        btnBack.disabled = true;
+        btnFinish.textContent = 'Provisioning organisation…';
+
+        try {
+          const createdOrg = await window.KreuuApp.createOrg({
+            name: nameInput.value.trim(),
+            slug: slugInput.value.trim(),
+            plan: getSelectedPlan(),
+            domain: domainInput.value.trim() || undefined,
+            default_provider: providerSelect.value,
+            default_model: modelSelect.value,
+          });
+
+          // Patch AI defaults in case POST /api/orgs only persisted core fields
+          try {
+            await window.KreuuApp.api('/api/orgs/' + encodeURIComponent(createdOrg.id), {
+              method: 'PATCH',
+              body: {
+                default_provider: providerSelect.value,
+                default_model: modelSelect.value,
+              },
+            });
+          } catch (_ignore) {}
+
+          if (pendingInvites.length) {
+            btnFinish.textContent = 'Inviting ' + pendingInvites.length + ' teammate(s)…';
+            for (const inv of pendingInvites) {
+              try {
+                await window.KreuuApp.api('/api/orgs/' + encodeURIComponent(createdOrg.id) + '/members', {
+                  method: 'POST',
+                  body: inv,
+                });
+              } catch (_invErr) {}
+            }
+          }
+
+          const plat = getSelectedPlatform();
+          if (plat !== 'none') {
+            btnFinish.textContent = 'Connecting ' + plat + '…';
+            const meta = PLATFORM_META[plat] || PLATFORM_META.slack;
+            await window.KreuuApp.api('/api/orgs/' + encodeURIComponent(createdOrg.id) + '/integrations', {
+              method: 'POST',
+              body: {
+                platform: plat,
+                label: platLabelInput.value.trim() || (createdOrg.name + ' ' + meta.defaultLabel),
+                external_workspace_id: platExtIdInput.value.trim() || (plat.toUpperCase() + '-' + createdOrg.slug.toUpperCase()),
+                webhook_verified: true,
+              },
+            });
+          }
+
+          await window.KreuuApp.refreshOrgs();
+          window.KreuuApp.setActiveOrg(createdOrg.id);
+          window.KreuuApp.toast('Organisation "' + createdOrg.name + '" is live!', 'success');
+          window.location.href = 'dashboard.html';
+        } catch (err) {
+          showError(err && err.message ? err.message : 'Failed to create organisation. Please try another slug.');
+          if (err && err.status === 409) {
+            goToStep(1);
+          }
+        } finally {
+          btnFinish.disabled = false;
+          btnBack.disabled = step === 1;
+          btnFinish.textContent = 'Launch Organisation →';
+        }
+      });
+
+      window.addEventListener('kreuu:ready', function () {
+        renderInvites();
+        updatePlatformUI();
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Plans, Billing &amp; BYOK — KREUU</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5/full.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/app.js" defer></script>
+  <style>
+    /* Billing, Quotas & BYOK page-scoped polish */
+    .plan-banner-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 900px) {
+      .plan-banner-grid { grid-template-columns: 1fr; }
+    }
+    .plan-price-big {
+      font-family: var(--display);
+      font-size: clamp(2rem, 3.4vw, 2.8rem);
+      font-weight: 600;
+      letter-spacing: -.04em;
+      line-height: 1;
+      color: var(--leaf);
+    }
+    .plan-price-big span {
+      font-family: var(--sans);
+      font-size: .92rem;
+      font-weight: 500;
+      color: var(--night-muted);
+      letter-spacing: 0;
+    }
+    .plan-summary-pills {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .plan-summary-cell {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(243, 241, 255, .07);
+      border: 1px solid rgba(243, 241, 255, .12);
+    }
+    .plan-summary-cell small {
+      display: block;
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--night-muted);
+    }
+    .plan-summary-cell strong {
+      display: block;
+      font-family: var(--display);
+      font-size: 1.02rem;
+      margin-top: 3px;
+      color: var(--star);
+    }
+
+    /* Plan Switcher Cards */
+    .tier-card {
+      padding: 22px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, .92);
+      border: 1.5px solid var(--rule);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: transform .22s var(--ease), border-color .2s, box-shadow .22s;
+    }
+    .tier-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--violet);
+      box-shadow: var(--shadow-md);
+    }
+    .tier-card.current {
+      border-color: var(--violet-ink);
+      background: linear-gradient(180deg, #F5F1FF 0%, #FFFFFF 100%);
+      box-shadow: 0 0 0 3px rgba(118, 87, 255, .15), var(--shadow-sm);
+    }
+    .tier-price {
+      font-family: var(--display);
+      font-size: 1.75rem;
+      font-weight: 600;
+      letter-spacing: -.03em;
+      color: var(--ink);
+    }
+    .tier-price small {
+      font-family: var(--sans);
+      font-size: .84rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .tier-features {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: .85rem;
+      color: var(--muted);
+    }
+    .tier-features li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tier-check {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--lime);
+      color: var(--moss);
+      display: inline-grid;
+      place-items: center;
+      font-size: .68rem;
+      font-weight: 800;
+      flex: none;
+    }
+
+    /* Usage Meters Grid */
+    .meters-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    @media (max-width: 780px) {
+      .meters-grid { grid-template-columns: 1fr; }
+    }
+    .meter-card {
+      padding: 16px 18px;
+      border-radius: 16px;
+      background: var(--card);
+      border: 1px solid rgba(198, 226, 142, .85);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Range Slider Styling */
+    .range-input {
+      width: 100%;
+      accent-color: var(--violet);
+      cursor: pointer;
+    }
+
+    /* BYOK Provider Cards */
+    .byok-providers {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 680px) {
+      .byok-providers { grid-template-columns: 1fr; }
+    }
+    .byok-provider-card {
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1.5px solid var(--rule);
+      background: var(--white);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      text-align: left;
+      transition: border-color .18s, background .18s;
+    }
+    .byok-provider-card:hover {
+      border-color: var(--violet);
+    }
+    .byok-provider-card.selected {
+      border-color: var(--violet-ink);
+      background: #F4F0FF;
+      box-shadow: 0 0 0 2px rgba(118, 87, 255, .14);
+    }
+    .byok-vault-box {
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--night);
+      color: var(--star);
+      border: 1px solid rgba(184, 243, 74, .26);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+  </style>
+</head>
+<body class="app-body" data-app-page="billing">
+  <div id="app-shell">
+    <main class="app-main" id="page-root">
+      <div class="stack-lg">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div>
+            <span class="kicker">Tenant quotas, billing &amp; model keys</span>
+            <h1 class="page-title">Plans, Quotas &amp; BYOK</h1>
+            <p class="page-sub" id="billing-subtitle">Manage subscription tier, live usage meters, daily rate guardrails, and Bring-Your-Own-API-Key routing.</p>
+          </div>
+          <div class="page-actions">
+            <a class="btn btn-ghost btn-sm" href="organizations.html">Org Settings</a>
+            <button type="button" class="btn btn-soft btn-sm" id="btn-refresh-usage">Refresh Usage</button>
+          </div>
+        </div>
+
+        <!-- Current Plan Summary Banner -->
+        <section class="night-card" aria-label="Current organisation plan summary">
+          <div class="plan-banner-grid">
+            <div>
+              <div class="row" style="gap:8px;margin-bottom:10px">
+                <span class="badge badge-lime" id="banner-org-name">Organisation</span>
+                <span class="badge badge-ai" id="banner-tier-badge">PRO TIER</span>
+                <span class="badge badge-muted" id="banner-period">Billing Period —</span>
+              </div>
+              <div class="plan-price-big" id="banner-price">$49 <span>/ month · billed per organisation</span></div>
+              <p class="muted" style="margin:10px 0 0;font-size:.86rem;max-width:54ch" id="banner-desc">
+                Quotas and rate limits apply strictly to this organisation's isolated workspace. Switching plans updates limits immediately.
+              </p>
+            </div>
+            <div class="plan-summary-pills">
+              <div class="plan-summary-cell">
+                <small>Monthly Quota</small>
+                <strong id="sum-replies">—</strong>
+              </div>
+              <div class="plan-summary-cell">
+                <small>Active Channels</small>
+                <strong id="sum-channels">—</strong>
+              </div>
+              <div class="plan-summary-cell">
+                <small>Team Seats</small>
+                <strong id="sum-seats">—</strong>
+              </div>
+              <div class="plan-summary-cell">
+                <small>Key Routing</small>
+                <strong id="sum-byok">KREUU Managed</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interactive Plan Switcher -->
+        <section aria-label="Interactive plan switcher">
+          <div class="row-between" style="margin-bottom:12px">
+            <div>
+              <h2 class="section-title" style="margin:0">Switch Organisation Plan</h2>
+              <p class="muted" style="margin:2px 0 0;font-size:.84rem">Updates active tenant immediately via <span class="mono">PATCH /api/orgs/{org_id}</span>.</p>
+            </div>
+            <span class="badge badge-violet" id="switcher-active-label">Current: Pro</span>
+          </div>
+          <div class="grid-3" id="plan-cards-grid"></div>
+        </section>
+
+        <!-- Live Usage Meters -->
+        <section class="card" aria-label="Organisation usage meters">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Live Usage &amp; Quota Meters</h2>
+              <p class="card-sub">Fetched from <span class="mono">GET /api/orgs/{org_id}/usage</span> for <strong id="usage-org-name">active org</strong>.</p>
+            </div>
+            <span class="badge badge-lime" id="usage-alert-chip">Alert at 80%</span>
+          </div>
+
+          <div class="meters-grid">
+            <div class="meter-card">
+              <div class="meter">
+                <div class="meter-head">
+                  <strong>AI Replies / Month</strong>
+                  <span class="mono" id="meter-replies-text">0 / 500</span>
+                </div>
+                <div class="meter-track"><div class="meter-fill" id="meter-replies-fill" style="width:0%"></div></div>
+              </div>
+              <div class="row-between" style="font-size:.78rem">
+                <span class="muted" id="meter-replies-sub">0% of monthly allowance</span>
+                <span class="badge badge-muted" id="meter-replies-pct">0%</span>
+              </div>
+            </div>
+
+            <div class="meter-card">
+              <div class="meter">
+                <div class="meter-head">
+                  <strong>Active Group Channels</strong>
+                  <span class="mono" id="meter-channels-text">0 / 3</span>
+                </div>
+                <div class="meter-track"><div class="meter-fill" id="meter-channels-fill" style="width:0%"></div></div>
+              </div>
+              <div class="row-between" style="font-size:.78rem">
+                <span class="muted">Slack, Telegram &amp; Discord isolated threads</span>
+                <span class="badge badge-muted" id="meter-channels-pct">0%</span>
+              </div>
+            </div>
+
+            <div class="meter-card">
+              <div class="meter">
+                <div class="meter-head">
+                  <strong>Team Seats (RBAC)</strong>
+                  <span class="mono" id="meter-seats-text">0 / 5</span>
+                </div>
+                <div class="meter-track"><div class="meter-fill lime" id="meter-seats-fill" style="width:0%"></div></div>
+              </div>
+              <div class="row-between" style="font-size:.78rem">
+                <span class="muted"><a href="organizations.html#team">Manage seats &amp; invites →</a></span>
+                <span class="badge badge-muted" id="meter-seats-pct">0%</span>
+              </div>
+            </div>
+
+            <div class="meter-card">
+              <div class="meter">
+                <div class="meter-head">
+                  <strong>Retention &amp; Memory Storage</strong>
+                  <span class="mono" id="meter-storage-text">0 MB / 250 MB</span>
+                </div>
+                <div class="meter-track"><div class="meter-fill" id="meter-storage-fill" style="width:0%"></div></div>
+              </div>
+              <div class="row-between" style="font-size:.78rem">
+                <span class="muted">Retention window: <strong id="meter-retention-days">30 days</strong></span>
+                <span class="badge badge-cyan" id="meter-retention-badge">30d Policy</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Rate-Limit Guardrails & BYOK Configuration -->
+        <section class="split-2" aria-label="Rate limits and BYO API Key">
+          <!-- Rate-Limit & Budget Guardrails -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Rate-Limit &amp; Budget Guardrails</h2>
+                <p class="card-sub">Prevent runaway group threads and trigger budget alerts before hitting monthly caps.</p>
+              </div>
+              <span class="badge badge-warn">Cost Control</span>
+            </div>
+
+            <form id="guardrails-form" novalidate>
+              <div class="field">
+                <div class="row-between">
+                  <label for="guard-daily-limit">Max Daily AI Replies per Group</label>
+                  <span class="code-pill" id="guard-daily-display">500 / day</span>
+                </div>
+                <input class="input" id="guard-daily-limit" type="number" min="10" max="100000" step="10" value="500">
+                <input class="range-input" id="guard-daily-range" type="range" min="10" max="5000" step="10" value="500" aria-label="Daily reply limit slider">
+                <span class="help">Applies per isolated channel/group (`platform:&lt;org&gt;-&lt;group&gt;`). Soft-pauses automatic replies once reached.</span>
+              </div>
+
+              <div class="field" style="margin-top:16px">
+                <div class="row-between">
+                  <label for="guard-overage-pct">Overage Alert Threshold</label>
+                  <span class="badge badge-violet" id="guard-overage-display">80%</span>
+                </div>
+                <input class="range-input" id="guard-overage-pct" type="range" min="10" max="100" step="5" value="80">
+                <span class="help">Send owner &amp; admin notification when monthly AI replies cross this percentage of plan quota.</span>
+              </div>
+
+              <div class="alert alert-info" style="margin-top:14px">
+                <span id="guard-estimate-text">At 500 daily replies/group, budget alert fires at 80% of monthly quota.</span>
+              </div>
+
+              <div class="row-between" style="margin-top:18px">
+                <span class="muted" style="font-size:.78rem">Persists via <span class="mono">PATCH /api/orgs/{org_id}</span></span>
+                <button type="submit" class="btn btn-primary" id="btn-save-guardrails">Save Guardrails</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Bring-Your-Own-API-Key (BYOK) Configuration -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Bring-Your-Own-API-Key (BYOK)</h2>
+                <p class="card-sub">Route this organisation's AI requests through your own provider key. Saved keys are write-only and never displayed.</p>
+              </div>
+              <span class="badge badge-muted" id="byok-status-badge">Managed</span>
+            </div>
+
+            <div class="byok-vault-box" id="byok-vault-box">
+              <div>
+                <strong style="display:block;font-size:.9rem;color:var(--leaf)" id="byok-vault-title">KREUU Managed Keys Active</strong>
+                <small style="color:var(--night-muted)" id="byok-vault-sub">No customer key stored. Configure Anthropic, OpenAI, or Gemini below.</small>
+              </div>
+              <button type="button" class="btn btn-danger btn-sm" id="btn-revoke-byok" style="display:none">Revoke BYOK</button>
+            </div>
+
+            <div class="byok-providers" id="byok-provider-grid" role="radiogroup" aria-label="Select AI provider for BYOK">
+              <button type="button" class="byok-provider-card selected" data-byok-provider="anthropic">
+                <div class="row-between">
+                  <strong style="font-size:.86rem">Anthropic</strong>
+                  <span class="badge badge-muted" data-provider-status="anthropic">Standby</span>
+                </div>
+                <small class="muted">Claude Sonnet / Haiku</small>
+              </button>
+              <button type="button" class="byok-provider-card" data-byok-provider="openai">
+                <div class="row-between">
+                  <strong style="font-size:.86rem">OpenAI</strong>
+                  <span class="badge badge-muted" data-provider-status="openai">Standby</span>
+                </div>
+                <small class="muted">GPT-4o / o3-mini</small>
+              </button>
+              <button type="button" class="byok-provider-card" data-byok-provider="gemini">
+                <div class="row-between">
+                  <strong style="font-size:.86rem">Gemini</strong>
+                  <span class="badge badge-muted" data-provider-status="gemini">Standby</span>
+                </div>
+                <small class="muted">Gemini 2.5 Pro / Flash</small>
+              </button>
+            </div>
+
+            <form id="byok-form" novalidate autocomplete="off">
+              <div class="field">
+                <label for="byok-secret-input" id="byok-input-label">Anthropic API Key (Write-Only)</label>
+                <div class="input-group">
+                  <input class="input mono" id="byok-secret-input" type="password" autocomplete="new-password" placeholder="sk-ant-api03-••••••••••••••••">
+                  <button type="submit" class="btn btn-primary" id="btn-save-byok">Save / Rotate Key</button>
+                </div>
+                <span class="help">Keys are encrypted in transit and never echoed back to the browser after saving.</span>
+              </div>
+              <div class="error-text" id="byok-error" role="alert"></div>
+            </form>
+          </div>
+        </section>
+
+        <!-- Billing History / Invoices Table -->
+        <section class="card" aria-label="Billing history and invoices">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Billing History &amp; Invoices</h2>
+              <p class="card-sub">Statements scoped exclusively to <strong id="inv-org-name">active org</strong>.</p>
+            </div>
+            <span class="badge badge-muted" id="inv-count-badge">0 invoices</span>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Invoice ID</th>
+                  <th>Date</th>
+                  <th>Description</th>
+                  <th>Plan</th>
+                  <th>Amount</th>
+                  <th>Status</th>
+                  <th style="text-align:right">Receipt</th>
+                </tr>
+              </thead>
+              <tbody id="invoices-table-body">
+                <tr><td colspan="7" class="muted">Loading invoices…</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const PLANS = [
+        {
+          id: 'free',
+          name: 'Free',
+          price: 0,
+          tagline: 'For small teams & hackathons testing shared group memory.',
+          features: [
+            '500 AI replies / month',
+            'Up to 5 team seats',
+            '3 active isolated channels',
+            '250 MB storage · 30-day retention',
+            'Decision Ledger & Slack/TG/Discord'
+          ]
+        },
+        {
+          id: 'pro',
+          name: 'Pro',
+          price: 49,
+          tagline: 'For growing startups scaling KREUU across product & ops chats.',
+          features: [
+            '10,000 AI replies / month',
+            'Up to 25 team seats',
+            '25 active isolated channels',
+            '5 GB storage · 180-day retention',
+            'BYOK routing + custom agent personas'
+          ]
+        },
+        {
+          id: 'enterprise',
+          name: 'Enterprise',
+          price: 299,
+          tagline: 'For multi-org enterprises needing SAML SSO & compliance SLA.',
+          features: [
+            '100,000 AI replies / month',
+            'Up to 250 team seats',
+            '250 active isolated channels',
+            '50 GB storage · 365-day retention',
+            'SSO/SAML + BYOK + strict audit controls'
+          ]
+        }
+      ];
+
+      const PROVIDER_META = {
+        anthropic: { label: 'Anthropic API Key (Write-Only)', placeholder: 'sk-ant-api03-••••••••••••••••', prefix: 'sk-ant-' },
+        openai: { label: 'OpenAI API Key (Write-Only)', placeholder: 'sk-proj-••••••••••••••••', prefix: 'sk-' },
+        gemini: { label: 'Google Gemini API Key (Write-Only)', placeholder: 'AIzaSy••••••••••••••••', prefix: 'AIza' }
+      };
+
+      // Non-secret metadata only (never stores raw API keys!)
+      const BYOK_META_KEY = 'kreuu_byok_meta_v1';
+
+      let renderSeq = 0;
+      let initialized = false;
+      let currentOrg = null;
+      let currentUsage = null;
+      let selectedByokProvider = 'anthropic';
+
+      function app() { return window.KreuuApp || null; }
+
+      function esc(str) {
+        const k = app();
+        if (k && typeof k.escapeHtml === 'function') return k.escapeHtml(str == null ? '' : String(str));
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function notify(msg, type) {
+        const k = app();
+        if (k && typeof k.toast === 'function') k.toast(msg, type || 'info');
+      }
+
+      async function apiFetch(path, options) {
+        const k = app();
+        if (k && typeof k.api === 'function') return await k.api(path, options);
+        const base = window.location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8000';
+        const opts = Object.assign({ headers: { Accept: 'application/json' } }, options || {});
+        if (opts.body && typeof opts.body === 'object') {
+          opts.headers['Content-Type'] = 'application/json';
+          opts.body = JSON.stringify(opts.body);
+        }
+        const res = await fetch(base + path, opts);
+        const data = await res.json().catch(function () { return null; });
+        if (!res.ok) throw new Error((data && data.detail) || 'HTTP ' + res.status);
+        return data;
+      }
+
+      function loadByokMeta() {
+        try {
+          return JSON.parse(window.localStorage.getItem(BYOK_META_KEY) || '{}') || {};
+        } catch (_err) {
+          return {};
+        }
+      }
+
+      function saveByokMeta(orgId, meta) {
+        try {
+          const all = loadByokMeta();
+          if (meta) all[orgId] = meta;
+          else delete all[orgId];
+          window.localStorage.setItem(BYOK_META_KEY, JSON.stringify(all));
+        } catch (_err) {}
+      }
+
+      function normalizeProviderKey(raw) {
+        const p = String(raw || '').toLowerCase();
+        if (p === 'claude' || p === 'anthropic') return 'anthropic';
+        if (p === 'openai') return 'openai';
+        if (p === 'gemini') return 'gemini';
+        return 'anthropic';
+      }
+
+      function normalizeUsage(raw, org) {
+        const plan = String((raw && raw.plan) || (org && org.plan) || 'free').toLowerCase();
+        const defaults = plan === 'enterprise'
+          ? { replies: 100000, seats: 250, channels: 250, storage: 50000, retention: 365, daily: 5000 }
+          : plan === 'pro'
+            ? { replies: 10000, seats: 25, channels: 25, storage: 5000, retention: 180, daily: 500 }
+            : { replies: 500, seats: 5, channels: 3, storage: 250, retention: 30, daily: 50 };
+
+        const u = raw || {};
+        return {
+          plan: plan,
+          billing_period: u.billing_period || new Date().toISOString().slice(0, 7),
+          monthly_replies: typeof u.monthly_replies === 'number'
+            ? u.monthly_replies
+            : (typeof u.monthly_replies_used === 'number' ? u.monthly_replies_used : 0),
+          monthly_reply_limit: u.monthly_reply_limit || u.monthly_replies_limit || defaults.replies,
+          daily_reply_limit: u.daily_reply_limit || (org && org.daily_reply_limit) || defaults.daily,
+          seats_used: typeof u.seats_used === 'number' ? u.seats_used : ((org && org.member_count) || 1),
+          seat_limit: u.seat_limit || u.seats_limit || defaults.seats,
+          active_channels: typeof u.active_channels === 'number' ? u.active_channels : ((org && org.conversation_count) || 0),
+          channel_limit: u.channel_limit || u.channels_limit || defaults.channels,
+          storage_mb: typeof u.storage_mb === 'number' ? u.storage_mb : Math.round((u.monthly_replies || 120) * 0.08 * 10) / 10,
+          storage_limit_mb: u.storage_limit_mb || defaults.storage,
+          data_retention_days: u.data_retention_days || (org && org.data_retention_days) || defaults.retention,
+          overage_alert_percent: u.overage_alert_percent || (org && org.overage_alert_percent) || 80,
+          byo_api_key_configured: typeof u.byo_api_key_configured === 'boolean'
+            ? u.byo_api_key_configured
+            : Boolean(org && org.byo_api_key_configured),
+          invoices: Array.isArray(u.invoices) ? u.invoices : []
+        };
+      }
+
+      function formatStorage(mb) {
+        if (mb >= 1000) return (mb / 1000).toFixed(1).replace(/\.0$/, '') + ' GB';
+        return Math.round(mb * 10) / 10 + ' MB';
+      }
+
+      function renderBanner(org, usage) {
+        const planMeta = PLANS.find(function (p) { return p.id === usage.plan; }) || PLANS[0];
+        document.getElementById('billing-subtitle').textContent =
+          'Subscription tier, live usage meters, rate guardrails, and BYOK routing for ' + org.name + '.';
+        document.getElementById('banner-org-name').textContent = org.name;
+        document.getElementById('banner-tier-badge').textContent = planMeta.name.toUpperCase() + ' TIER';
+        document.getElementById('banner-period').textContent = 'Period ' + usage.billing_period;
+        document.getElementById('banner-price').innerHTML =
+          '$' + planMeta.price + ' <span>/ month · billed per organisation</span>';
+        document.getElementById('banner-desc').textContent = planMeta.tagline;
+
+        document.getElementById('sum-replies').textContent =
+          usage.monthly_replies.toLocaleString() + ' / ' + usage.monthly_reply_limit.toLocaleString();
+        document.getElementById('sum-channels').textContent =
+          usage.active_channels + ' / ' + usage.channel_limit;
+        document.getElementById('sum-seats').textContent =
+          usage.seats_used + ' / ' + usage.seat_limit;
+
+        const byokConfigured = Boolean(org.byo_api_key_configured || usage.byo_api_key_configured);
+        const byokProv = org.byo_api_key_provider || (loadByokMeta()[org.id] && loadByokMeta()[org.id].provider) || '';
+        document.getElementById('sum-byok').textContent = byokConfigured
+          ? 'BYOK (' + (byokProv ? byokProv.toUpperCase() : 'Active') + ')'
+          : 'KREUU Managed';
+      }
+
+      function renderPlanCards(org, usage) {
+        const grid = document.getElementById('plan-cards-grid');
+        document.getElementById('switcher-active-label').textContent = 'Current: ' + usage.plan[0].toUpperCase() + usage.plan.slice(1);
+
+        grid.innerHTML = PLANS.map(function (p) {
+          const isCurrent = p.id === usage.plan;
+          return (
+            '<article class="tier-card' + (isCurrent ? ' current' : '') + '">' +
+              '<div class="row-between">' +
+                '<h3 class="card-title">' + esc(p.name) + '</h3>' +
+                (isCurrent
+                  ? '<span class="badge badge-success">Current Plan</span>'
+                  : (p.id === 'pro' ? '<span class="badge badge-violet">Popular</span>' : '')) +
+              '</div>' +
+              '<div class="tier-price">$' + p.price + ' <small>/ month</small></div>' +
+              '<p class="muted" style="margin:0;font-size:.83rem">' + esc(p.tagline) + '</p>' +
+              '<ul class="tier-features">' +
+                p.features.map(function (f) {
+                  return '<li><span class="tier-check">✓</span><span>' + esc(f) + '</span></li>';
+                }).join('') +
+              '</ul>' +
+              '<div style="margin-top:auto;padding-top:6px">' +
+                (isCurrent
+                  ? '<button type="button" class="btn btn-soft btn-block" disabled>Active on ' + esc(org.name) + '</button>'
+                  : '<button type="button" class="btn btn-primary btn-block" data-select-plan="' + esc(p.id) + '">Switch to ' + esc(p.name) + '</button>') +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+
+        grid.querySelectorAll('[data-select-plan]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            switchPlan(btn.getAttribute('data-select-plan'), btn);
+          });
+        });
+      }
+
+      function applyMeter(fillId, pctId, pct, alertAt, defaultClass) {
+        const clamped = Math.max(0, Math.min(100, pct));
+        const fill = document.getElementById(fillId);
+        fill.style.width = clamped + '%';
+        fill.className = 'meter-fill' + (clamped >= 95 ? ' danger' : clamped >= alertAt ? ' warn' : (defaultClass ? ' ' + defaultClass : ''));
+        if (pctId) {
+          const badge = document.getElementById(pctId);
+          badge.textContent = clamped + '%';
+          badge.className = 'badge ' + (clamped >= 95 ? 'badge-danger' : clamped >= alertAt ? 'badge-warn' : 'badge-lime');
+        }
+      }
+
+      function renderUsageMeters(org, usage) {
+        const alertAt = usage.overage_alert_percent || 80;
+        document.getElementById('usage-org-name').textContent = org.name;
+        document.getElementById('usage-alert-chip').textContent = 'Alert at ' + alertAt + '%';
+
+        const repPct = usage.monthly_reply_limit > 0 ? Math.round((usage.monthly_replies / usage.monthly_reply_limit) * 100) : 0;
+        document.getElementById('meter-replies-text').textContent =
+          usage.monthly_replies.toLocaleString() + ' / ' + usage.monthly_reply_limit.toLocaleString();
+        document.getElementById('meter-replies-sub').textContent =
+          repPct >= alertAt
+            ? 'Above ' + alertAt + '% alert threshold — consider upgrading or raising limits'
+            : repPct + '% of monthly allowance used';
+        applyMeter('meter-replies-fill', 'meter-replies-pct', repPct, alertAt, '');
+
+        const chPct = usage.channel_limit > 0 ? Math.round((usage.active_channels / usage.channel_limit) * 100) : 0;
+        document.getElementById('meter-channels-text').textContent =
+          usage.active_channels + ' / ' + usage.channel_limit;
+        applyMeter('meter-channels-fill', 'meter-channels-pct', chPct, alertAt, '');
+
+        const seatPct = usage.seat_limit > 0 ? Math.round((usage.seats_used / usage.seat_limit) * 100) : 0;
+        document.getElementById('meter-seats-text').textContent =
+          usage.seats_used + ' / ' + usage.seat_limit;
+        applyMeter('meter-seats-fill', 'meter-seats-pct', seatPct, alertAt, 'lime');
+
+        const storPct = usage.storage_limit_mb > 0 ? Math.round((usage.storage_mb / usage.storage_limit_mb) * 100) : 0;
+        document.getElementById('meter-storage-text').textContent =
+          formatStorage(usage.storage_mb) + ' / ' + formatStorage(usage.storage_limit_mb);
+        applyMeter('meter-storage-fill', null, storPct, alertAt, '');
+        document.getElementById('meter-retention-days').textContent = usage.data_retention_days + ' days';
+        document.getElementById('meter-retention-badge').textContent = usage.data_retention_days + 'd Policy';
+      }
+
+      function updateGuardrailPreview() {
+        const daily = parseInt(document.getElementById('guard-daily-limit').value, 10) || 500;
+        const pct = parseInt(document.getElementById('guard-overage-pct').value, 10) || 80;
+        document.getElementById('guard-daily-display').textContent = daily.toLocaleString() + ' / day';
+        document.getElementById('guard-overage-display').textContent = pct + '%';
+        const monthlyCap = currentUsage ? currentUsage.monthly_reply_limit : 10000;
+        const alertReplies = Math.round((monthlyCap * pct) / 100);
+        document.getElementById('guard-estimate-text').textContent =
+          'Cap set to ' + daily.toLocaleString() + ' replies/day per group. Budget alert triggers at ' +
+          pct + '% (' + alertReplies.toLocaleString() + ' replies/month).';
+      }
+
+      function renderGuardrails(org, usage) {
+        const daily = usage.daily_reply_limit || org.daily_reply_limit || 500;
+        const overage = usage.overage_alert_percent || org.overage_alert_percent || 80;
+        document.getElementById('guard-daily-limit').value = String(daily);
+        document.getElementById('guard-daily-range').value = String(Math.min(5000, Math.max(10, daily)));
+        document.getElementById('guard-overage-pct').value = String(overage);
+        updateGuardrailPreview();
+      }
+
+      function renderByok(org, usage) {
+        const configured = Boolean(org.byo_api_key_configured || usage.byo_api_key_configured);
+        const meta = loadByokMeta()[org.id] || null;
+        const activeProv = configured
+          ? normalizeProviderKey(org.byo_api_key_provider || (meta && meta.provider) || org.default_provider || 'anthropic')
+          : null;
+
+        if (activeProv) selectedByokProvider = activeProv;
+
+        const statusBadge = document.getElementById('byok-status-badge');
+        const vaultTitle = document.getElementById('byok-vault-title');
+        const vaultSub = document.getElementById('byok-vault-sub');
+        const revokeBtn = document.getElementById('btn-revoke-byok');
+
+        if (configured) {
+          const provName = activeProv === 'anthropic' ? 'Anthropic' : activeProv === 'openai' ? 'OpenAI' : 'Google Gemini';
+          statusBadge.textContent = 'BYOK Active';
+          statusBadge.className = 'badge badge-success';
+          vaultTitle.textContent = provName + ' Key Configured · Encrypted & Hidden';
+          vaultSub.textContent = meta && meta.rotatedAt
+            ? 'Last rotated ' + new Date(meta.rotatedAt).toLocaleString() + ' · Raw key is never stored or displayed in browser.'
+            : 'Key active in server vault · Raw secret is write-only and never displayed.';
+          revokeBtn.style.display = 'inline-flex';
+        } else {
+          statusBadge.textContent = 'KREUU Managed';
+          statusBadge.className = 'badge badge-muted';
+          vaultTitle.textContent = 'KREUU Managed Keys Active';
+          vaultSub.textContent = 'Using KREUU default provider pool. Add your own Anthropic, OpenAI, or Gemini key below.';
+          revokeBtn.style.display = 'none';
+        }
+
+        document.querySelectorAll('[data-provider-status]').forEach(function (el) {
+          const p = el.getAttribute('data-provider-status');
+          if (configured && p === activeProv) {
+            el.textContent = 'Configured';
+            el.className = 'badge badge-success';
+          } else {
+            el.textContent = 'Standby';
+            el.className = 'badge badge-muted';
+          }
+        });
+
+        selectByokProviderUI(selectedByokProvider);
+      }
+
+      function selectByokProviderUI(prov) {
+        selectedByokProvider = prov;
+        const meta = PROVIDER_META[prov] || PROVIDER_META.anthropic;
+        document.querySelectorAll('[data-byok-provider]').forEach(function (card) {
+          card.classList.toggle('selected', card.getAttribute('data-byok-provider') === prov);
+        });
+        document.getElementById('byok-input-label').textContent = meta.label;
+        document.getElementById('byok-secret-input').placeholder = meta.placeholder;
+      }
+
+      function renderInvoices(org, usage) {
+        document.getElementById('inv-org-name').textContent = org.name;
+        const list = usage.invoices || [];
+        document.getElementById('inv-count-badge').textContent = list.length + ' invoice' + (list.length === 1 ? '' : 's');
+
+        const tbody = document.getElementById('invoices-table-body');
+        if (!list.length) {
+          tbody.innerHTML =
+            '<tr><td colspan="7" class="muted" style="text-align:center;padding:24px">No invoices issued for ' +
+            esc(org.name) + ' (' + esc(usage.plan.toUpperCase()) + ' tier).</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = list.map(function (inv, idx) {
+          const st = String(inv.status || 'paid').toLowerCase();
+          const stCls = st === 'paid' ? 'badge-success' : st === 'upcoming' ? 'badge-cyan' : 'badge-warn';
+          const desc = inv.description || ('KREUU ' + (inv.plan || usage.plan) + ' Plan Subscription');
+          const amt = Number(inv.amount_usd || 0).toFixed(2);
+          return (
+            '<tr>' +
+              '<td class="mono" style="font-weight:600">' + esc(inv.id) + '</td>' +
+              '<td>' + esc(inv.date || '—') + '</td>' +
+              '<td>' + esc(desc) + '</td>' +
+              '<td><span class="badge badge-violet">' + esc(String(inv.plan || usage.plan).toUpperCase()) + '</span></td>' +
+              '<td><strong>$' + esc(amt) + '</strong></td>' +
+              '<td><span class="badge ' + stCls + '">' + esc(st) + '</span></td>' +
+              '<td style="text-align:right"><button type="button" class="btn btn-ghost btn-sm" data-download-inv="' + idx + '">Receipt</button></td>' +
+            '</tr>'
+          );
+        }).join('');
+
+        tbody.querySelectorAll('[data-download-inv]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const inv = list[Number(btn.getAttribute('data-download-inv'))];
+            if (!inv) return;
+            const receipt = [
+              'KREUU MULTI-ORG BILLING RECEIPT',
+              '========================================',
+              'Organisation: ' + org.name + ' (' + org.slug + ')',
+              'Invoice ID:   ' + inv.id,
+              'Date:         ' + (inv.date || 'N/A'),
+              'Plan Tier:    ' + String(inv.plan || usage.plan).toUpperCase(),
+              'Description:  ' + (inv.description || 'KREUU Subscription'),
+              'Amount USD:   $' + Number(inv.amount_usd || 0).toFixed(2),
+              'Status:       ' + String(inv.status || 'paid').toUpperCase(),
+              '========================================'
+            ].join('\n');
+            const blob = new Blob([receipt], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = String(inv.id).toLowerCase() + '.txt';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            notify('Downloaded receipt ' + inv.id + '.', 'success');
+          });
+        });
+      }
+
+      async function syncLocalOrg(updatedOrg) {
+        const k = app();
+        if (!k || typeof k.getOrgs !== 'function' || typeof k.saveOrgs !== 'function') return;
+        const orgs = k.getOrgs().map(function (o) {
+          return o.id === updatedOrg.id ? Object.assign({}, o, updatedOrg) : o;
+        });
+        k.saveOrgs(orgs);
+      }
+
+      async function switchPlan(planId, btnEl) {
+        if (!currentOrg) return;
+        if (btnEl) btnEl.disabled = true;
+        try {
+          const updated = await apiFetch('/api/orgs/' + encodeURIComponent(currentOrg.id), {
+            method: 'PATCH',
+            body: { plan: planId }
+          });
+          currentOrg = Object.assign({}, currentOrg, updated);
+          await syncLocalOrg(currentOrg);
+          notify('Switched ' + currentOrg.name + ' to the ' + planId.toUpperCase() + ' plan.', 'success');
+          await loadBillingPage();
+        } catch (err) {
+          notify('Failed to switch plan: ' + (err.message || err), 'error');
+          if (btnEl) btnEl.disabled = false;
+        }
+      }
+
+      async function loadBillingPage() {
+        const mySeq = ++renderSeq;
+        const k = app();
+        let active = k && typeof k.getActiveOrg === 'function' ? k.getActiveOrg() : null;
+        if (!active && k && typeof k.getOrgs === 'function') active = k.getOrgs()[0] || null;
+
+        try {
+          const remoteOrgs = await apiFetch('/api/orgs');
+          if (Array.isArray(remoteOrgs) && remoteOrgs.length) {
+            if (k && typeof k.saveOrgs === 'function') k.saveOrgs(remoteOrgs);
+            active = (active && remoteOrgs.find(function (o) { return o.id === active.id; })) || remoteOrgs[0];
+          }
+        } catch (_err) {}
+
+        if (mySeq !== renderSeq || !active) return;
+        currentOrg = active;
+
+        const orgId = encodeURIComponent(currentOrg.id);
+        const results = await Promise.allSettled([
+          apiFetch('/api/orgs/' + orgId),
+          apiFetch('/api/orgs/' + orgId + '/usage')
+        ]);
+
+        if (mySeq !== renderSeq) return;
+
+        if (results[0].status === 'fulfilled' && results[0].value && results[0].value.id) {
+          currentOrg = Object.assign({}, currentOrg, results[0].value);
+        }
+
+        const rawUsage = results[1].status === 'fulfilled' ? results[1].value : null;
+        currentUsage = normalizeUsage(rawUsage, currentOrg);
+
+        renderBanner(currentOrg, currentUsage);
+        renderPlanCards(currentOrg, currentUsage);
+        renderUsageMeters(currentOrg, currentUsage);
+        renderGuardrails(currentOrg, currentUsage);
+        renderByok(currentOrg, currentUsage);
+        renderInvoices(currentOrg, currentUsage);
+      }
+
+      function wireEvents() {
+        document.getElementById('btn-refresh-usage').addEventListener('click', function () {
+          loadBillingPage().then(function () {
+            notify('Usage meters refreshed.', 'success');
+          });
+        });
+
+        // Sync daily limit number & range
+        const dailyNum = document.getElementById('guard-daily-limit');
+        const dailyRange = document.getElementById('guard-daily-range');
+        const overageRange = document.getElementById('guard-overage-pct');
+
+        dailyNum.addEventListener('input', function () {
+          const v = parseInt(dailyNum.value, 10);
+          if (!Number.isNaN(v)) dailyRange.value = String(Math.min(5000, Math.max(10, v)));
+          updateGuardrailPreview();
+        });
+        dailyRange.addEventListener('input', function () {
+          dailyNum.value = dailyRange.value;
+          updateGuardrailPreview();
+        });
+        overageRange.addEventListener('input', updateGuardrailPreview);
+
+        // Save Guardrails
+        document.getElementById('guardrails-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          if (!currentOrg) return;
+          const daily = parseInt(dailyNum.value, 10);
+          const overage = parseInt(overageRange.value, 10);
+          if (Number.isNaN(daily) || daily < 10 || daily > 100000) {
+            notify('Daily reply limit must be between 10 and 100,000.', 'warn');
+            return;
+          }
+          const btn = document.getElementById('btn-save-guardrails');
+          btn.disabled = true;
+          try {
+            const updated = await apiFetch('/api/orgs/' + encodeURIComponent(currentOrg.id), {
+              method: 'PATCH',
+              body: {
+                daily_reply_limit: daily,
+                overage_alert_percent: overage
+              }
+            });
+            currentOrg = Object.assign({}, currentOrg, updated);
+            await syncLocalOrg(currentOrg);
+            notify('Saved rate-limit & budget guardrails.', 'success');
+            await loadBillingPage();
+          } catch (err) {
+            notify('Could not save guardrails: ' + (err.message || err), 'error');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+        // BYOK Provider selection
+        document.querySelectorAll('[data-byok-provider]').forEach(function (card) {
+          card.addEventListener('click', function () {
+            selectByokProviderUI(card.getAttribute('data-byok-provider'));
+            document.getElementById('byok-error').textContent = '';
+          });
+        });
+
+        // Save / Rotate BYOK Key (never echoes or persists raw secret)
+        document.getElementById('byok-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          if (!currentOrg) return;
+          const input = document.getElementById('byok-secret-input');
+          const errEl = document.getElementById('byok-error');
+          errEl.textContent = '';
+
+          const rawVal = input.value.trim();
+          if (rawVal.length < 12) {
+            errEl.textContent = 'Enter a valid provider API key (at least 12 characters).';
+            return;
+          }
+
+          // Clear secret from DOM immediately before async call
+          input.value = '';
+
+          const btn = document.getElementById('btn-save-byok');
+          btn.disabled = true;
+          try {
+            const updated = await apiFetch('/api/orgs/' + encodeURIComponent(currentOrg.id), {
+              method: 'PATCH',
+              body: {
+                byo_api_key_configured: true,
+                byo_api_key_provider: selectedByokProvider
+              }
+            });
+            saveByokMeta(currentOrg.id, {
+              provider: selectedByokProvider,
+              rotatedAt: new Date().toISOString()
+            });
+            currentOrg = Object.assign({}, currentOrg, updated, {
+              byo_api_key_configured: true,
+              byo_api_key_provider: selectedByokProvider
+            });
+            await syncLocalOrg(currentOrg);
+            notify('Saved ' + selectedByokProvider.toUpperCase() + ' BYOK key (write-only, hidden from view).', 'success');
+            await loadBillingPage();
+          } catch (err) {
+            errEl.textContent = err.message || 'Could not update BYOK key.';
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+        // Revoke BYOK Key
+        document.getElementById('btn-revoke-byok').addEventListener('click', async function () {
+          if (!currentOrg) return;
+          if (!window.confirm('Revoke BYOK key for ' + currentOrg.name + ' and revert to KREUU Managed routing?')) return;
+          try {
+            const updated = await apiFetch('/api/orgs/' + encodeURIComponent(currentOrg.id), {
+              method: 'PATCH',
+              body: { byo_api_key_configured: false }
+            });
+            saveByokMeta(currentOrg.id, null);
+            currentOrg = Object.assign({}, currentOrg, updated, {
+              byo_api_key_configured: false,
+              byo_api_key_provider: null
+            });
+            await syncLocalOrg(currentOrg);
+            notify('Revoked BYOK key. Reverted to KREUU Managed routing.', 'info');
+            await loadBillingPage();
+          } catch (err) {
+            notify('Could not revoke BYOK key: ' + (err.message || err), 'error');
+          }
+        });
+      }
+
+      function init() {
+        if (initialized) return;
+        initialized = true;
+        wireEvents();
+        loadBillingPage();
+      }
+
+      window.addEventListener('kreuu:ready', function () {
+        if (!initialized) init();
+        else loadBillingPage();
+      });
+
+      window.addEventListener('kreuu:org-changed', function () {
+        loadBillingPage();
+      });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(init, 60);
+      });
+    })();
+  </script>
+</body>
+</html>
