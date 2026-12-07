@@ -21,6 +21,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 
+from app.core.ai.contracts import ChatMessage
 from app.integrations.base import (
     BasePlatformAdapter,
     chunk_message,
@@ -434,6 +435,137 @@ class SlackAdapter(BasePlatformAdapter):
         if name is not None:
             self._user_names[user_id] = str(name)
         return name
+
+    async def fetch_recent_history(
+        self,
+        inbound: InboundMessage,
+        *,
+        limit: int = 15,
+    ) -> list[tuple[str, ChatMessage]]:
+        """Backfill recent Slack channel (and active thread) history on cold start.
+
+        Uses `conversations.history` (and `conversations.replies` when triggered
+        inside a thread). Requires `channels:history`, `groups:history`, or
+        `im:history`. Returns oldest-first `(message_ts, ChatMessage)` pairs,
+        excluding the triggering message itself.
+        """
+        if not self._bot_token or not inbound.channel_id:
+            return []
+
+        headers = {"Authorization": f"Bearer {self._bot_token}"}
+        fetch_limit = str(min(max(limit + 5, 10), 50))
+        params: dict[str, str] = {
+            "channel": inbound.channel_id,
+            "limit": fetch_limit,
+        }
+        if inbound.message_id:
+            params["latest"] = inbound.message_id
+            params["inclusive"] = "false"
+
+        raw_by_ts: dict[str, Mapping[str, Any]] = {}
+
+        hist_resp = await self._http.get_json(
+            f"{self._api_base_url}/conversations.history",
+            params=params,
+            headers=headers,
+            timeout=self._request_timeout,
+        )
+        hist_body = hist_resp.body if isinstance(hist_resp.body, dict) else {}
+        if hist_resp.is_success and hist_body.get("ok"):
+            for item in hist_body.get("messages") or []:
+                if isinstance(item, Mapping) and item.get("ts"):
+                    raw_by_ts[str(item["ts"])] = item
+
+        thread_ts = str(inbound.metadata.get("thread_ts") or "")
+        if thread_ts and thread_ts != inbound.message_id:
+            replies_resp = await self._http.get_json(
+                f"{self._api_base_url}/conversations.replies",
+                params={
+                    "channel": inbound.channel_id,
+                    "ts": thread_ts,
+                    "limit": fetch_limit,
+                },
+                headers=headers,
+                timeout=self._request_timeout,
+            )
+            replies_body = replies_resp.body if isinstance(replies_resp.body, dict) else {}
+            if replies_resp.is_success and replies_body.get("ok"):
+                for item in replies_body.get("messages") or []:
+                    if isinstance(item, Mapping) and item.get("ts"):
+                        raw_by_ts[str(item["ts"])] = item
+
+        if not raw_by_ts:
+            return []
+
+        ignored_history_subtypes = _IGNORED_SUBTYPES - {"bot_message"} | {"tombstone"}
+
+        def _ts_sort_key(ts_str: str) -> tuple[float, str]:
+            try:
+                return (float(ts_str), ts_str)
+            except ValueError:
+                return (0.0, ts_str)
+
+        sorted_items = sorted(raw_by_ts.items(), key=lambda pair: _ts_sort_key(pair[0]))
+
+        # Collect user IDs to resolve display names (capped via cache).
+        results: list[tuple[str, ChatMessage]] = []
+        for ts_str, item in sorted_items:
+            if ts_str == inbound.message_id:
+                continue
+            subtype = str(item.get("subtype") or "")
+            if subtype in ignored_history_subtypes:
+                continue
+
+            raw_text = str(item.get("text") or "")
+            cleaned = clean_slack_markup(raw_text)
+            if not cleaned:
+                continue
+
+            user_id = str(item.get("user") or item.get("bot_id") or "unknown")
+            is_bot = bool(
+                item.get("bot_id")
+                or subtype == "bot_message"
+                or (self._bot_user_id and user_id == self._bot_user_id)
+            )
+            if is_bot:
+                sender_name = (
+                    "KREUU"
+                    if (self._bot_user_id and user_id == self._bot_user_id)
+                    else str(item.get("username") or "KREUU")
+                )
+            else:
+                try:
+                    resolved = await self._lookup_user_name(user_id)
+                except Exception:
+                    resolved = None
+                sender_name = resolved or user_id
+
+            # Replace @U... mentions with cached display names when available.
+            for mentioned_id in re.findall(r"@([UW][A-Z0-9]+)\b", cleaned):
+                cached = self._user_names.get(mentioned_id)
+                if cached:
+                    cleaned = re.sub(rf"@{re.escape(mentioned_id)}\b", f"@{cached}", cleaned)
+
+            sent_at: datetime | None = None
+            try:
+                sent_at = datetime.fromtimestamp(float(ts_str), tz=timezone.utc)
+            except (ValueError, OSError):
+                sent_at = None
+
+            results.append(
+                (
+                    ts_str,
+                    ChatMessage(
+                        sender_id=user_id,
+                        sender_name=sender_name,
+                        text=cleaned,
+                        sent_at=sent_at,
+                        is_bot=is_bot,
+                    ),
+                )
+            )
+
+        return results[-limit:]
 
     async def send_message(self, message: OutboundMessage) -> DeliveryReceipt:
         """Deliver a (chunked) reply via Slack `chat.postMessage`."""

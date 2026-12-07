@@ -66,6 +66,7 @@ class MessageRouterService:
         timeouts: TimeoutConfig | None = None,
         recent_context_limit: int = 15,
         enrich_timeout_seconds: float = 3.0,
+        backfill_timeout_seconds: float = 5.0,
     ) -> None:
         self._core = core
         self._adapters: dict[Platform, PlatformAdapterProtocol] = dict(adapters)
@@ -84,6 +85,7 @@ class MessageRouterService:
         self._timeouts = timeouts or TimeoutConfig()
         self._recent_context_limit = recent_context_limit
         self._enrich_timeout = enrich_timeout_seconds
+        self._backfill_timeout = backfill_timeout_seconds
         # Messages recorded as context without triggering KREUU, so a later
         # mention-copy of the same message (Slack `app_mention`) can still reply.
         # Stores that are shared between processes (Redis) keep these markers
@@ -226,8 +228,34 @@ class MessageRouterService:
             inbound.sender_id,
         )
 
-        # Short critical section: snapshot context, then store the new message.
+        # Check if we need a cold-start history backfill (e.g. Slack channels after restart).
+        needs_backfill = False
+        if inbound.is_mention and can_record and not already_recorded:
+            async with self._store.lock(inbound.platform, inbound.group_id, purpose="state"):
+                existing_preview = await self._store.get_recent_messages(
+                    inbound.platform, inbound.group_id, limit=1
+                )
+                needs_backfill = not existing_preview
+
+        backfilled: list[tuple[str, ChatMessage]] = []
+        if needs_backfill:
+            backfilled = await self._backfill_history(adapter, inbound)
+
+        # Short critical section: seed backfill if still empty, snapshot context, then store trigger.
         async with self._store.lock(inbound.platform, inbound.group_id, purpose="state"):
+            if backfilled:
+                still_empty = not await self._store.get_recent_messages(
+                    inbound.platform, inbound.group_id, limit=1
+                )
+                if still_empty:
+                    for hist_id, hist_msg in backfilled:
+                        await self._store.append_message(
+                            inbound.platform,
+                            inbound.group_id,
+                            hist_msg,
+                            message_id=hist_id,
+                        )
+
             recent_messages: list[ChatMessage] = []
             if inbound.is_mention:
                 # Built BEFORE appending the trigger so Core doesn't see it twice.
@@ -431,6 +459,31 @@ class MessageRouterService:
                 exc_info=True,
             )
             return inbound
+
+    async def _backfill_history(
+        self,
+        adapter: PlatformAdapterProtocol,
+        inbound: InboundMessage,
+    ) -> list[tuple[str, ChatMessage]]:
+        """Best-effort cold-start history fetch for platforms that support it (e.g. Slack)."""
+        fetcher = getattr(adapter, "fetch_recent_history", None)
+        if fetcher is None:
+            return []
+        try:
+            return list(
+                await asyncio.wait_for(
+                    fetcher(inbound, limit=self._recent_context_limit),
+                    timeout=self._backfill_timeout,
+                )
+            )
+        except Exception:  # noqa: BLE001 - backfill is best-effort
+            logger.warning(
+                "Could not backfill %s history for group %s; continuing without it",
+                inbound.platform,
+                inbound.group_id,
+                exc_info=True,
+            )
+            return []
 
     async def _remember_untriggered(self, inbound: InboundMessage, key: str) -> None:
         remember = getattr(self._store, "remember_untriggered", None)
