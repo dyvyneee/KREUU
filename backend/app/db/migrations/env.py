@@ -3,13 +3,13 @@ import asyncio
 from alembic import context
 from sqlalchemy.engine import Connection
 
-from app.db.database import DATABASE_URL, engine
-from app.models import User
+from app.db.database import Base, DATABASE_URL, engine
+import app.models  # noqa: F401 - register all SQLAlchemy models on Base.metadata
 
 config = context.config
 database_url = DATABASE_URL.render_as_string(hide_password=False)
 config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
-target_metadata = User.metadata
+target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:

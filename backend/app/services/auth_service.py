@@ -1,13 +1,12 @@
 """Authentication and token service for KREUU (`app/services/`).
 
-Implements PDF 2 (Section 2.3: Authentication and Authorisation) and PDF 3
-(`app/services/`: Authentication, conversations, permissions, and reusable workflows)
-using Python standard library cryptography primitives (`hashlib.scrypt` + HMAC-SHA256
-JWT-compatible bearer tokens) so zero extra dependencies are required.
-
-Tee and Promise Dev can swap `InMemoryUserRepository` with a SQLAlchemy/PostgreSQL
-implementation adhering to `UserRepositoryProtocol` without changing `AuthService`
-or Uncle T's FastAPI routes.
+Combines:
+- Database-backed FastAPI route helpers (`register_user`, `authenticate_user`)
+  using SQLAlchemy `AsyncSession`, Argon2 password hashing, and PyJWT access
+  tokens from `app.core.security`.
+- Service-layer `AuthService`, `UserRecord`, `TokenPayload`, and
+  `UserRepositoryProtocol` (`InMemoryUserRepository` default) for decoupled
+  service/unit workflows.
 """
 
 from __future__ import annotations
@@ -22,9 +21,15 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Any, Callable, Protocol, runtime_checkable
 
 from app.services.exceptions import KreuuServiceError
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.models.user import User
+    from app.schemas.user import UserCreate
 
 
 class AuthenticationError(KreuuServiceError):
@@ -47,7 +52,7 @@ class UserAlreadyExistsError(AuthenticationError):
 
 @dataclass
 class UserRecord:
-    """Canonical user entity aligned with Tee's `app/models/user.py` contract."""
+    """Canonical user entity aligned with `app/models/user.py`."""
 
     id: uuid.UUID
     email: str
@@ -294,3 +299,71 @@ class AuthService:
             issued_at=iat,
             expires_at=exp,
         )
+
+
+# --- Database-backed auth functions used by `app/api/auth.py` ---------------
+
+
+async def register_user(
+    db: AsyncSession,
+    user_data: UserCreate,
+) -> User:
+    """Register a new user in PostgreSQL using Argon2 password hashing."""
+    from sqlalchemy import select
+    from sqlalchemy.exc import IntegrityError
+
+    from app.core import security as core_security
+    from app.models.user import User
+
+    normalized_email = str(user_data.email).strip().lower()
+
+    existing_user = await db.execute(
+        select(User).where(User.email == normalized_email)
+    )
+    if existing_user.scalar_one_or_none():
+        raise ValueError("An account with this email already exists.")
+
+    new_user = User(
+        email=normalized_email,
+        display_name=user_data.display_name.strip(),
+        hashed_password=core_security.hash_password(user_data.password),
+    )
+
+    try:
+        db.add(new_user)
+        await db.commit()
+        await db.refresh(new_user)
+    except IntegrityError as exc:
+        await db.rollback()
+        raise ValueError("An account with this email already exists.") from exc
+
+    return new_user
+
+
+async def authenticate_user(
+    db: AsyncSession,
+    email: str,
+    password: str,
+) -> tuple[User, str] | None:
+    """Authenticate a user against PostgreSQL and return `(user, access_token)`."""
+    from sqlalchemy import select
+
+    from app.core import security as core_security
+    from app.models.user import User
+
+    normalized_email = email.strip().lower()
+
+    result = await db.execute(
+        select(User).where(User.email == normalized_email)
+    )
+    user = result.scalar_one_or_none()
+
+    if not user:
+        return None
+    if not core_security.verify_password(password, user.hashed_password):
+        return None
+    if not user.is_active:
+        return None
+
+    access_token = core_security.create_access_token(str(user.id))
+    return user, access_token
