@@ -1,27 +1,191 @@
-from fastapi import FastAPI
+"""FastAPI application entrypoint for KREUU."""
+
+from __future__ import annotations
+
+import logging
+import os
+from contextlib import AsyncExitStack, asynccontextmanager
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 
 from app.api.auth import router as auth_router
-
-app = FastAPI(
-    title="KREUU API",
-    description="AI-powered collaborative communication platform",
-    version="1.0.0",
+from app.api.webhooks import router as webhooks_router
+from app.core.config import Settings, load_env
+from app.db.database import engine
+from app.integrations.runtime import (
+    build_adapters_from_env,
+    build_conversation_store_from_env,
+    build_dispatcher_from_env,
+    build_router_service,
 )
+from app.integrations.webhook_handler import WebhookHandler
 
-app.include_router(auth_router)
-
-
-@app.get("/")
-async def home():
-    return {
-        "message": "Welcome to KREUU",
-        "status": "Backend is running",
-    }
+logger = logging.getLogger(__name__)
 
 
-@app.get("/health")
-async def health_check():
-    return {
-        "status": "healthy",
-        "service": "KREUU Backend",
-    }
+async def _close_redis_store(store: Any) -> None:
+    redis_client = getattr(store, "_redis", None)
+    close = getattr(redis_client, "aclose", None)
+    if close is not None:
+        await close()
+
+
+def create_app(*, webhook_handler: WebhookHandler | None = None) -> FastAPI:
+    """Construct the KREUU FastAPI application with auth, webhooks, and health probes."""
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        load_env()
+        runtime_settings = Settings()
+        app.state.settings = runtime_settings
+        app.state.webhook_startup_error = None
+        app.state.configured_platforms = []
+        app.state.dispatch_mode = os.getenv("KREUU_DISPATCH_MODE", "in_process").strip().lower()
+        app.state.conversation_store_mode = os.getenv(
+            "KREUU_CONVERSATION_STORE", "memory"
+        ).strip().lower()
+
+        owned_store: Any = None
+        owned_handler: WebhookHandler | None = None
+
+        async with AsyncExitStack() as stack:
+            if webhook_handler is not None:
+                app.state.webhook_handler = webhook_handler
+                router_adapters = getattr(webhook_handler._router, "_adapters", {})
+                app.state.configured_platforms = sorted(router_adapters.keys())
+            else:
+                try:
+                    from app.core.ai.router import get_provider
+                    from app.core.langgraph.engine import KreuuCore
+
+                    checkpointer: Any = None
+                    checkpointer_mode = os.getenv("KREUU_CHECKPOINTER", "memory").strip().lower()
+                    if checkpointer_mode == "postgres":
+                        from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+                        checkpointer = await stack.enter_async_context(
+                            AsyncPostgresSaver.from_conn_string(
+                                runtime_settings.postgres_psycopg_dsn()
+                            )
+                        )
+                        await checkpointer.setup()
+                    elif checkpointer_mode != "memory":
+                        raise ValueError(
+                            f"Unsupported KREUU_CHECKPOINTER={checkpointer_mode!r}; "
+                            "expected 'memory' or 'postgres'"
+                        )
+
+                    provider = get_provider()
+                    core = KreuuCore(provider=provider, checkpointer=checkpointer)
+                    adapters = build_adapters_from_env()
+                    owned_store = build_conversation_store_from_env(default="memory")
+                    dispatcher = build_dispatcher_from_env()
+
+                    router_service = build_router_service(
+                        core=core,
+                        adapters=adapters,
+                        conversation_store=owned_store,
+                    )
+                    owned_handler = WebhookHandler(router_service, dispatcher=dispatcher)
+                    app.state.webhook_handler = owned_handler
+                    app.state.configured_platforms = sorted(adapters.keys())
+                    logger.info(
+                        "KREUU Connect ready (provider=%s, platforms=%s, store=%s, dispatch=%s, checkpointer=%s)",
+                        getattr(provider, "name", "custom"),
+                        app.state.configured_platforms,
+                        app.state.conversation_store_mode,
+                        app.state.dispatch_mode,
+                        checkpointer_mode,
+                    )
+                except Exception as exc:
+                    app.state.webhook_handler = None
+                    app.state.webhook_startup_error = str(exc)
+                    logger.warning(
+                        "KREUU Connect webhook handler disabled at startup: %s", exc
+                    )
+
+            try:
+                yield
+            finally:
+                if owned_handler is not None:
+                    await owned_handler.drain_background()
+                if owned_store is not None:
+                    await _close_redis_store(owned_store)
+                await engine.dispose()
+
+    application = FastAPI(
+        title="KREUU API",
+        description="AI-powered collaborative communication platform",
+        version="1.0.0",
+        lifespan=lifespan,
+    )
+
+    application.include_router(auth_router)
+    application.include_router(webhooks_router)
+
+    @application.get("/")
+    async def home():
+        return {
+            "message": "Welcome to KREUU",
+            "status": "Backend is running",
+        }
+
+    @application.get("/health")
+    async def health_check(request: Request):
+        handler = getattr(request.app.state, "webhook_handler", None)
+        return {
+            "status": "healthy",
+            "service": "KREUU Backend",
+            "ai_ready": handler is not None,
+            "configured_platforms": getattr(request.app.state, "configured_platforms", []),
+            "dispatch_mode": getattr(request.app.state, "dispatch_mode", "in_process"),
+            "conversation_store": getattr(
+                request.app.state, "conversation_store_mode", "memory"
+            ),
+        }
+
+    @application.get("/health/ready")
+    async def readiness_check(request: Request) -> JSONResponse:
+        checks: dict[str, str] = {}
+        ready = True
+
+        try:
+            async with engine.connect() as conn:
+                await conn.execute(text("SELECT 1"))
+            checks["postgres"] = "ok"
+        except Exception as exc:
+            checks["postgres"] = f"error: {type(exc).__name__}"
+            ready = False
+
+        store_mode = getattr(request.app.state, "conversation_store_mode", "memory")
+        dispatch_mode = getattr(request.app.state, "dispatch_mode", "in_process")
+        if store_mode == "redis" or dispatch_mode == "celery":
+            from app.services.redis_client import create_redis_client
+
+            client = create_redis_client()
+            try:
+                await client.ping()
+                checks["redis"] = "ok"
+            except Exception as exc:
+                checks["redis"] = f"error: {type(exc).__name__}"
+                ready = False
+            finally:
+                await client.aclose()
+        else:
+            checks["redis"] = "not_required"
+
+        handler = getattr(request.app.state, "webhook_handler", None)
+        checks["ai_core"] = "ok" if handler is not None else "not_configured"
+
+        return JSONResponse(
+            status_code=200 if ready else 503,
+            content={"status": "ready" if ready else "degraded", "checks": checks},
+        )
+
+    return application
+
+
+app = create_app()
