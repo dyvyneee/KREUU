@@ -1,0 +1,1 @@
+"""Messaging integration adapter tests."""
