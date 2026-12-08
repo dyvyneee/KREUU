@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import urlparse
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -239,7 +239,10 @@ def create_app(*, webhook_handler: WebhookHandler | None = None) -> FastAPI:
         )
 
     @application.get("/")
-    async def home():
+    async def home(request: Request):
+        accept = request.headers.get("accept", "")
+        if frontend_dir.is_dir() and "text/html" in accept.lower():
+            return RedirectResponse(url="/app/kreuu-website.html", status_code=302)
         return {
             "message": "Welcome to KREUU",
             "status": "Backend is running",
