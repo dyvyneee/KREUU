@@ -94,3 +94,40 @@ def test_message_foreign_keys():
     assert "conversations.id" in foreign_keys
     assert "participants.id" in foreign_keys
     assert "messages.id" in foreign_keys
+
+
+def test_multi_org_models_and_constraints_registered():
+    from app.models import (
+        Decision,
+        GroupPermission,
+        PlatformIntegration,
+        UsageRecord,
+        WorkspaceMember,
+    )
+
+    expected = {
+        "workspace_members",
+        "platform_integrations",
+        "group_permissions",
+        "decisions",
+        "usage_records",
+    }
+    assert expected.issubset(Base.metadata.tables.keys())
+    assert "slug" in Workspace.__table__.columns
+    assert "sso_enabled" in Workspace.__table__.columns
+    assert "workspace_id" in AgentDefinition.__table__.columns
+    assert WorkspaceMember.__tablename__ == "workspace_members"
+    assert PlatformIntegration.__tablename__ == "platform_integrations"
+    assert GroupPermission.__tablename__ == "group_permissions"
+    assert Decision.__tablename__ == "decisions"
+    assert UsageRecord.__tablename__ == "usage_records"
+
+
+def test_supabase_database_url_ssl_translation():
+    from app.db.database import build_async_database_config
+
+    clean_url, connect_args = build_async_database_config(
+        "postgresql+asyncpg://postgres.proj:secret@aws-0-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require"
+    )
+    assert "sslmode" not in clean_url.query
+    assert connect_args.get("ssl") == "require"

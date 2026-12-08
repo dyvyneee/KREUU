@@ -38,7 +38,8 @@ load_env()
 
 
 class Settings(BaseSettings):
-    # --- PostgreSQL ---
+    # --- PostgreSQL (set DATABASE_URL for Supabase/cloud, or DB_* for local) ---
+    DATABASE_URL: str | None = None
     DB_USER: str = "kreuu_user"
     DB_PASSWORD: str = ""
     DB_HOST: str = "localhost"
@@ -91,6 +92,12 @@ class Settings(BaseSettings):
 
     def postgres_psycopg_dsn(self) -> str:
         """Return a `postgresql://` DSN suitable for psycopg / AsyncPostgresSaver."""
+        if self.DATABASE_URL:
+            dsn = self.DATABASE_URL.strip()
+            for prefix in ("postgresql+asyncpg://", "postgresql+psycopg://", "postgres://"):
+                if dsn.startswith(prefix):
+                    return "postgresql://" + dsn[len(prefix):]
+            return dsn
         return URL.create(
             drivername="postgresql",
             username=self.DB_USER,
@@ -99,6 +106,25 @@ class Settings(BaseSettings):
             port=self.DB_PORT,
             database=self.DB_NAME,
         ).render_as_string(hide_password=False)
+
+    def postgres_asyncpg_url(self) -> URL | str:
+        """Return a `postgresql+asyncpg://` URL for SQLAlchemy async engine & Alembic."""
+        if self.DATABASE_URL:
+            dsn = self.DATABASE_URL.strip()
+            if dsn.startswith("postgresql+asyncpg://"):
+                return dsn
+            for prefix in ("postgresql+psycopg://", "postgresql://", "postgres://"):
+                if dsn.startswith(prefix):
+                    return "postgresql+asyncpg://" + dsn[len(prefix):]
+            return dsn
+        return URL.create(
+            drivername="postgresql+asyncpg",
+            username=self.DB_USER,
+            password=self.DB_PASSWORD,
+            host=self.DB_HOST,
+            port=self.DB_PORT,
+            database=self.DB_NAME,
+        )
 
 
 settings = Settings()
