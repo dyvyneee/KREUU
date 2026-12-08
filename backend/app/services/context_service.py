@@ -122,6 +122,18 @@ class ContextManager:
             )
             selected = [item[2] for item in top_older] + recent
 
+        # Recall older archived discussions from PostgreSQL (beyond Redis's rolling window).
+        search_archive = getattr(self._store, "search_archived_messages", None)
+        if search_archive is not None and query_text.strip() and self._relevant_older_limit > 0:
+            archived_hits = await search_archive(
+                platform, group_id, query_text, limit=self._relevant_older_limit
+            )
+            if archived_hits:
+                seen_keys = {(m.sender_id, m.text) for m in selected}
+                extra = [m for m in archived_hits if (m.sender_id, m.text) not in seen_keys]
+                if extra:
+                    selected = extra + selected
+
         return self._apply_char_budget(selected)
 
     def _apply_char_budget(self, messages: list[ChatMessage]) -> list[ChatMessage]:

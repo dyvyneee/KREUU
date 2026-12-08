@@ -77,6 +77,8 @@ services:
       KREUU_CONVERSATION_STORE: redis
       KREUU_DISPATCH_MODE: celery
       KREUU_CHECKPOINTER: postgres
+      KREUU_ARCHIVE_POSTGRES: "true"
+      KREUU_ARCHIVE_DAYS: "30"
       RUN_MIGRATIONS: "1"
     ports:
       - "${KREUU_BIND_HOST:-127.0.0.1}:8000:8000"
@@ -105,12 +107,17 @@ services:
       REDIS_URL: redis://redis:6379/0
       KREUU_CONVERSATION_STORE: redis
       KREUU_DISPATCH_MODE: celery
+      KREUU_CHECKPOINTER: postgres
+      KREUU_ARCHIVE_POSTGRES: "true"
+      KREUU_ARCHIVE_DAYS: "30"
       RUN_MIGRATIONS: "0"
     command:
       - "celery"
       - "-A"
       - "app.services.celery_app:celery_app"
       - "worker"
+      - "--beat"
+      - "--schedule=/tmp/celerybeat-schedule"
       - "--loglevel=INFO"
       - "--concurrency=${CELERY_CONCURRENCY:-2}"
     depends_on:

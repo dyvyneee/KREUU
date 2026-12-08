@@ -83,4 +83,6 @@ class Message(Base):
 
     deleted_at = Column(DateTime(timezone=True), nullable=True)
 
+    archived_at = Column(DateTime(timezone=True), nullable=True)
+
     invocation_id = Column(UUID(as_uuid=True), nullable=True)
