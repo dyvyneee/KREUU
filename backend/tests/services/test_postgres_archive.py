@@ -129,3 +129,42 @@ def test_celery_beat_registers_daily_30day_archival_schedule():
     schedule = celery_app.conf.beat_schedule
     assert "archive-30day-group-memory-daily" in schedule
     assert schedule["archive-30day-group-memory-daily"]["task"] == "app.services.tasks.archive_30day_memory"
+
+
+def test_flush_redis_to_postgres_reads_redis_conversation_store_envelope():
+    fakeredis_aioredis = pytest.importorskip("fakeredis.aioredis")
+    from app.services.postgres_archive import PostgresArchiveRepository
+    from app.services.redis_conversation_store import RedisConversationStore
+
+    async def exercise():
+        fake_redis = fakeredis_aioredis.FakeRedis(decode_responses=True)
+        redis_store = RedisConversationStore(fake_redis)
+        await redis_store.append_message(
+            "telegram",
+            "-100999",
+            ChatMessage(sender_id="u1", sender_name="Quadri", text="Archive me"),
+            message_id="m1",
+        )
+        await redis_store.append_message(
+            "telegram",
+            "-100999",
+            ChatMessage(sender_id="u2", sender_name="Ada", text="Delete me"),
+            message_id="m2",
+        )
+        await redis_store.delete_message("telegram", "-100999", "m2")
+
+        recorded: list[tuple[str, str, str, str]] = []
+        repo = PostgresArchiveRepository.__new__(PostgresArchiveRepository)
+
+        async def fake_record(platform, group_id, message, *, message_id=None):
+            recorded.append((platform, group_id, message_id, message.text))
+            return True
+
+        repo.record_message = fake_record  # type: ignore[method-assign]
+        summary = await repo.flush_redis_to_postgres(fake_redis)
+        await fake_redis.aclose()
+        return summary, recorded
+
+    summary, recorded = run(exercise())
+    assert summary == {"groups_scanned": 1, "messages_inserted": 1}
+    assert recorded == [("telegram", "-100999", "m1", "Archive me")]

@@ -392,7 +392,10 @@ class PostgresArchiveRepository:
                         continue
                     try:
                         data = json.loads(raw)
-                        chat_msg = ChatMessage.model_validate(data)
+                        if isinstance(data, dict) and data.get("deleted"):
+                            continue
+                        msg_payload = data["m"] if isinstance(data, dict) and "m" in data else data
+                        chat_msg = ChatMessage.model_validate(msg_payload)
                     except Exception:
                         continue
                     inserted = await self.record_message(
