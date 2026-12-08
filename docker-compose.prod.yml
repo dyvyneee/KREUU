@@ -21,17 +21,17 @@ services:
     command:
       - "postgres"
       - "-c"
-      - "shared_buffers=2GB"
+      - "shared_buffers=${PG_SHARED_BUFFERS:-512MB}"
       - "-c"
-      - "effective_cache_size=6GB"
+      - "effective_cache_size=${PG_EFFECTIVE_CACHE_SIZE:-1536MB}"
       - "-c"
-      - "work_mem=32MB"
+      - "work_mem=16MB"
       - "-c"
-      - "maintenance_work_mem=256MB"
+      - "maintenance_work_mem=128MB"
       - "-c"
       - "random_page_cost=1.1"
       - "-c"
-      - "max_connections=150"
+      - "max_connections=100"
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -50,7 +50,7 @@ services:
       - "--appendonly"
       - "yes"
       - "--maxmemory"
-      - "1gb"
+      - "${REDIS_MAXMEMORY:-512mb}"
       - "--maxmemory-policy"
       - "allkeys-lru"
     ports:
@@ -112,7 +112,7 @@ services:
       - "app.services.celery_app:celery_app"
       - "worker"
       - "--loglevel=INFO"
-      - "--concurrency=4"
+      - "--concurrency=${CELERY_CONCURRENCY:-2}"
     depends_on:
       db:
         condition: service_healthy
