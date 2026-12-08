@@ -129,7 +129,7 @@ services:
       - "--no-autoupdate"
       - "run"
       - "--token"
-      - "${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in root .env}"
+      - "${CLOUDFLARE_TUNNEL_TOKEN:-}"
     depends_on:
       api:
         condition: service_healthy
@@ -140,7 +140,7 @@ services:
     profiles: ["caddy"]
     restart: unless-stopped
     environment:
-      KREUU_DOMAIN: ${KREUU_DOMAIN:?Set KREUU_DOMAIN in root .env}
+      KREUU_DOMAIN: ${KREUU_DOMAIN:-localhost}
     ports:
       - "80:80"
       - "443:443"
