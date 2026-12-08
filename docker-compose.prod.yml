@@ -1,0 +1,159 @@
+# Production single-server stack for KREUU (e.g. dedicated Dell 20GB RAM / 500GB NVMe).
+#
+# Usage:
+#   Core stack (API + Frontend + Worker + Postgres + Redis):
+#     docker compose -f docker-compose.prod.yml up -d --build
+#
+#   With Cloudflare Named Tunnel (recommended behind home/office router, zero open ports):
+#     docker compose -f docker-compose.prod.yml --profile tunnel up -d --build
+#
+#   With Caddy automatic Let's Encrypt HTTPS (public static IP with ports 80/443 open):
+#     docker compose -f docker-compose.prod.yml --profile caddy up -d --build
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: kreuu_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in root .env}
+      POSTGRES_DB: kreuu_db
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_buffers=2GB"
+      - "-c"
+      - "effective_cache_size=6GB"
+      - "-c"
+      - "work_mem=32MB"
+      - "-c"
+      - "maintenance_work_mem=256MB"
+      - "-c"
+      - "random_page_cost=1.1"
+      - "-c"
+      - "max_connections=150"
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - kreuu_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kreuu_user -d kreuu_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - "redis-server"
+      - "--appendonly"
+      - "yes"
+      - "--maxmemory"
+      - "1gb"
+      - "--maxmemory-policy"
+      - "allkeys-lru"
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - kreuu_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
+      KREUU_CONVERSATION_STORE: redis
+      KREUU_DISPATCH_MODE: celery
+      KREUU_CHECKPOINTER: postgres
+      RUN_MIGRATIONS: "1"
+    ports:
+      - "${KREUU_BIND_HOST:-127.0.0.1}:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      REDIS_URL: redis://redis:6379/0
+      KREUU_CONVERSATION_STORE: redis
+      KREUU_DISPATCH_MODE: celery
+      RUN_MIGRATIONS: "0"
+    command:
+      - "celery"
+      - "-A"
+      - "app.services.celery_app:celery_app"
+      - "worker"
+      - "--loglevel=INFO"
+      - "--concurrency=4"
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # Option A (Recommended behind router/NAT): permanent Cloudflare Named Tunnel
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    command:
+      - "tunnel"
+      - "--no-autoupdate"
+      - "run"
+      - "--token"
+      - "${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in root .env}"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # Option B (Public static IP with ports 80/443 open): Caddy auto Let's Encrypt HTTPS
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["caddy"]
+    restart: unless-stopped
+    environment:
+      KREUU_DOMAIN: ${KREUU_DOMAIN:?Set KREUU_DOMAIN in root .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - kreuu_caddy_data:/data
+      - kreuu_caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  kreuu_postgres_data:
+  kreuu_redis_data:
+  kreuu_caddy_data:
+  kreuu_caddy_config:

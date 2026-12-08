@@ -1,0 +1,13 @@
+{$KREUU_DOMAIN} {
+    encode gzip zstd
+
+    # Redirect root domain straight to the KREUU landing page while keeping
+    # API paths (/health, /auth/*, /api/*, /webhooks/*, /docs, /app/*) intact.
+    @root path /
+    redir @root /app/kreuu-website.html 302
+
+    reverse_proxy api:8000 {
+        header_up X-Real-IP {remote_host}
+        header_up X-Forwarded-Proto {scheme}
+    }
+}
