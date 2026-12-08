@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Overview Dashboard — KREUU</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5/full.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/app.js" defer></script>
+  <style>
+    /* Dashboard page-scoped polish */
+    .org-hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+      gap: 24px;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 960px) {
+      .org-hero { grid-template-columns: 1fr; }
+    }
+    .org-hero-head {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    .org-hero-avatar {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      font-family: var(--display);
+      font-weight: 600;
+      font-size: 1.05rem;
+      background: var(--ai-grad);
+      color: #FFFFFF;
+      box-shadow: 0 12px 28px -10px rgba(118, 87, 255, .75);
+      flex: none;
+    }
+    .org-hero-title {
+      font-family: var(--display);
+      font-weight: 500;
+      font-size: clamp(1.35rem, 2.3vw, 1.9rem);
+      letter-spacing: -.03em;
+      line-height: 1.12;
+      color: var(--star);
+      margin: 0;
+    }
+    .org-hero-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: .84rem;
+      color: var(--night-muted);
+    }
+    .tenant-box {
+      padding: 16px 18px;
+      border-radius: 18px;
+      background: rgba(243, 241, 255, .07);
+      border: 1px solid rgba(184, 243, 74, .28);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .tenant-box-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: .78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--leaf);
+    }
+    .tenant-ns-code {
+      font-family: var(--mono);
+      font-size: .88rem;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(16, 15, 42, .68);
+      border: 1px solid rgba(243, 241, 255, .14);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      word-break: break-all;
+    }
+    .tenant-box p {
+      margin: 0;
+      font-size: .82rem;
+      color: var(--night-muted);
+      line-height: 1.45;
+    }
+
+    /* Health Panel */
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .health-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px) {
+      .health-grid { grid-template-columns: 1fr; }
+    }
+    .health-cell {
+      padding: 13px 14px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid rgba(198, 226, 142, .85);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .health-cell-label {
+      font-size: .72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--muted);
+    }
+    .health-cell-val {
+      font-size: .92rem;
+      font-weight: 700;
+      color: var(--ink);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    /* Quick Launch Grid */
+    .launch-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 1120px) {
+      .launch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .launch-grid { grid-template-columns: 1fr; }
+    }
+    .launch-card {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 18px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .9);
+      border: 1px solid rgba(198, 226, 142, .9);
+      box-shadow: var(--shadow-sm);
+      text-decoration: none;
+      color: var(--ink);
+      transition: transform .22s var(--ease), border-color .2s, box-shadow .22s;
+    }
+    .launch-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--violet);
+      box-shadow: var(--shadow-md);
+      color: var(--ink);
+    }
+    .launch-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      background: var(--lime);
+      color: var(--ink);
+    }
+    .launch-icon.ai {
+      background: var(--ai-grad);
+      color: #FFFFFF;
+    }
+    .launch-icon.night {
+      background: var(--night);
+      color: var(--leaf);
+    }
+    .launch-card h3 {
+      font-family: var(--display);
+      font-weight: 500;
+      font-size: .95rem;
+      letter-spacing: -.02em;
+      margin: 0;
+    }
+    .launch-card p {
+      margin: 0;
+      font-size: .82rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .launch-arrow {
+      margin-top: auto;
+      font-size: .8rem;
+      font-weight: 700;
+      color: var(--violet-ink);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Decision & Conversation Preview Items */
+    .decision-item {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr);
+      gap: 12px;
+      padding: 14px 0;
+      border-top: 1px solid rgba(243, 241, 255, .11);
+    }
+    .decision-item:first-child {
+      border-top: 0;
+      padding-top: 4px;
+    }
+    .decision-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-top: 5px;
+      background: var(--leaf);
+      box-shadow: 0 0 12px 2px rgba(184, 243, 74, .5);
+    }
+    .decision-item.superseded .decision-dot {
+      background: transparent;
+      box-shadow: inset 0 0 0 2px #8D8AB4;
+    }
+    .decision-title {
+      font-weight: 650;
+      font-size: .94rem;
+      color: var(--star);
+      line-height: 1.35;
+    }
+    .decision-item.superseded .decision-title {
+      text-decoration: line-through;
+      color: var(--night-muted);
+    }
+    .decision-summary {
+      font-size: .83rem;
+      color: var(--night-muted);
+      margin: 4px 0 8px;
+      line-height: 1.45;
+    }
+    .decision-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: .76rem;
+      color: var(--night-muted);
+    }
+    .decision-meta b {
+      color: var(--leaf);
+      font-weight: 600;
+    }
+
+    .conv-item {
+      padding: 14px 16px;
+      border-radius: 15px;
+      background: var(--card);
+      border: 1px solid rgba(198, 226, 142, .85);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color .2s, background .2s;
+    }
+    .conv-item:hover {
+      border-color: var(--violet);
+      background: var(--white);
+    }
+    .conv-preview {
+      font-size: .85rem;
+      color: var(--muted);
+      margin: 0;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Portfolio Switcher Strip */
+    .portfolio-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 960px) {
+      .portfolio-grid { grid-template-columns: 1fr; }
+    }
+    .portfolio-card {
+      padding: 16px;
+      border-radius: 16px;
+      border: 1.5px solid var(--rule);
+      background: var(--white);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color .2s, transform .2s var(--ease), box-shadow .2s;
+    }
+    .portfolio-card.active {
+      border-color: var(--violet-ink);
+      background: #F6F3FF;
+      box-shadow: 0 0 0 3px rgba(118, 87, 255, .14);
+    }
+    .portfolio-card:hover {
+      transform: translateY(-1px);
+      border-color: var(--violet);
+    }
+    .kpi-meter-wrap {
+      margin-top: 6px;
+    }
+  </style>
+</head>
+<body class="app-body" data-app-page="dashboard">
+  <div id="app-shell">
+    <main class="app-main" id="page-root">
+      <div class="stack-lg" id="dashboard-root">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div>
+            <span class="kicker">Multi-organisational command centre</span>
+            <h1 class="page-title">Overview Dashboard</h1>
+            <p class="page-sub" id="dash-subtitle">Loading active organisation telemetry, isolated channels, and decision ledger…</p>
+          </div>
+          <div class="page-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-refresh-dash">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+              Refresh Live Data
+            </button>
+            <a class="btn btn-primary btn-sm" href="organizations.html#new-org">+ New Organisation</a>
+          </div>
+        </div>
+
+        <!-- Active Organisation Banner & Tenant Isolation Status -->
+        <section class="night-card" aria-label="Active organisation and tenant isolation">
+          <div class="org-hero">
+            <div>
+              <div class="org-hero-head">
+                <div class="org-hero-avatar" id="hero-org-avatar">KR</div>
+                <div>
+                  <div class="row" style="gap:8px;margin-bottom:4px">
+                    <span class="badge badge-lime" id="hero-plan-badge">PRO PLAN</span>
+                    <span class="badge badge-ai" id="hero-ai-badge">Claude · Sonnet 4.5</span>
+                    <span class="badge badge-muted" id="hero-mode-badge">Connecting…</span>
+                  </div>
+                  <h2 class="org-hero-title" id="hero-org-name">Loading organisation…</h2>
+                  <div class="org-hero-meta" id="hero-org-meta">
+                    <span>Slug: —</span>
+                  </div>
+                </div>
+              </div>
+              <div class="row" style="margin-top:14px">
+                <a class="btn btn-lime btn-sm" href="integrations.html">Connect Platform</a>
+                <a class="btn btn-ghost-night btn-sm" href="conversations.html">Open Decision Ledger</a>
+                <a class="btn btn-ghost-night btn-sm" href="organizations.html">Org Settings &amp; Team</a>
+                <a class="btn btn-ghost-night btn-sm" href="billing.html">Quotas &amp; BYOK</a>
+              </div>
+            </div>
+
+            <div class="tenant-box">
+              <div class="tenant-box-head">
+                <span class="row" style="gap:7px">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  Tenant Isolation Enforced
+                </span>
+                <span class="badge badge-success">ZERO CROSS-ORG LEAK</span>
+              </div>
+              <div class="tenant-ns-code">
+                <span id="hero-isolation-ns">platform:&lt;org&gt;-&lt;group&gt;</span>
+                <button type="button" class="btn btn-ghost-night btn-sm" id="btn-copy-ns" style="padding:4px 10px;font-size:.74rem">Copy</button>
+              </div>
+              <p>
+                Every Slack channel, Telegram group, and Discord room is checkpointed under this tenant's isolated namespace.
+                Switching organisations swaps API scope, agent prompts, RBAC members, and billing quotas instantly.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <!-- KPI Stats Grid -->
+        <section class="stat-grid" aria-label="Organisation KPI metrics">
+          <article class="stat-card">
+            <div class="stat-label">
+              <span>Connected Platforms</span>
+              <span class="badge badge-violet" id="kpi-platforms-badge">0 live</span>
+            </div>
+            <div class="stat-value" id="kpi-platforms-val">—</div>
+            <div class="stat-meta" id="kpi-platforms-meta">Slack · Telegram · Discord</div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-label">
+              <span>Active Channels</span>
+              <span class="badge badge-cyan" id="kpi-channels-badge">Quota</span>
+            </div>
+            <div class="stat-value" id="kpi-channels-val">—</div>
+            <div class="stat-meta" id="kpi-channels-meta">Isolated group threads</div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-label">
+              <span>Decisions Captured</span>
+              <span class="badge badge-lime" id="kpi-decisions-badge">Ledger</span>
+            </div>
+            <div class="stat-value" id="kpi-decisions-val">—</div>
+            <div class="stat-meta" id="kpi-decisions-meta">Org-scoped memory record</div>
+          </article>
+
+          <article class="stat-card">
+            <div class="stat-label">
+              <span>Monthly AI Usage</span>
+              <span class="badge badge-muted" id="kpi-usage-pct">0%</span>
+            </div>
+            <div class="stat-value" id="kpi-usage-val">—</div>
+            <div class="kpi-meter-wrap">
+              <div class="meter-track"><div class="meter-fill" id="kpi-usage-bar" style="width:0%"></div></div>
+            </div>
+            <div class="stat-meta" id="kpi-usage-meta">Replies this billing period</div>
+          </article>
+        </section>
+
+        <!-- Live Backend /health Card -->
+        <section class="card" aria-label="Live backend health status">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Live Backend Health <span class="mono muted" style="font-weight:500">/health</span></h2>
+              <p class="card-sub" id="health-sub">Real-time probe of FastAPI service readiness, AI engine, platforms, and conversation storage.</p>
+            </div>
+            <div class="row">
+              <span class="status-pill" id="health-status-pill">
+                <span class="status-dot degraded" id="health-dot"></span>
+                <span id="health-status-text">Checking /health…</span>
+              </span>
+              <button type="button" class="btn btn-soft btn-sm" id="btn-ping-health">Ping /health</button>
+            </div>
+          </div>
+
+          <div class="health-grid">
+            <div class="health-cell">
+              <span class="health-cell-label">AI Engine Ready</span>
+              <div class="health-cell-val" id="health-ai-ready">—</div>
+            </div>
+            <div class="health-cell">
+              <span class="health-cell-label">Configured Platforms</span>
+              <div class="health-cell-val" id="health-platforms">—</div>
+            </div>
+            <div class="health-cell">
+              <span class="health-cell-label">Dispatch Mode</span>
+              <div class="health-cell-val" id="health-dispatch">—</div>
+            </div>
+            <div class="health-cell">
+              <span class="health-cell-label">Conversation Store</span>
+              <div class="health-cell-val" id="health-store">—</div>
+            </div>
+          </div>
+
+          <div class="health-cell" style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+            <div style="display:flex;flex-direction:column;gap:4px;min-width:220px;">
+              <span class="health-cell-label">Public HTTPS Tunnel <span class="mono muted">/health/tunnel</span></span>
+              <div class="health-cell-val" style="flex-wrap:wrap;gap:8px;">
+                <span class="status-pill" id="tunnel-status-pill">
+                  <span class="status-dot degraded" id="tunnel-dot"></span>
+                  <span id="tunnel-status-text">Checking tunnel…</span>
+                </span>
+                <a id="tunnel-url-link" class="code-pill" href="#" target="_blank" rel="noopener noreferrer" style="display:none;text-decoration:none;">—</a>
+              </div>
+            </div>
+            <div class="row" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-soft btn-sm" id="btn-copy-tunnel" style="display:none;">Copy URL</button>
+              <button type="button" class="btn btn-soft btn-sm" id="btn-check-tunnel">Check Tunnel</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Quick-Launch Links -->
+        <section aria-label="Quick launch actions">
+          <div class="row-between" style="margin-bottom:12px">
+            <h2 class="section-title" style="margin:0">Quick Launch</h2>
+            <span class="muted" style="font-size:.82rem">Scoped to <strong id="launch-org-label">active organisation</strong></span>
+          </div>
+          <div class="launch-grid">
+            <a class="launch-card" href="integrations.html">
+              <div class="launch-icon ai">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></svg>
+              </div>
+              <h3>Connect Platform</h3>
+              <p>Install KREUU into Slack workspaces via OAuth v2 or bind Telegram &amp; Discord groups.</p>
+              <span class="launch-arrow">Open Connect Hub →</span>
+            </a>
+
+            <a class="launch-card" href="organizations.html#team">
+              <div class="launch-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+              </div>
+              <h3>Manage Team &amp; RBAC</h3>
+              <p>Invite teammates, assign Owner/Admin/Member/Viewer roles, and enforce SSO &amp; retention.</p>
+              <span class="launch-arrow">Manage Members →</span>
+            </a>
+
+            <a class="launch-card" href="agents.html">
+              <div class="launch-icon night">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><circle cx="12" cy="5" r="2"/><path d="M12 7v4"/><line x1="8" y1="16" x2="8" y2="16"/><line x1="16" y1="16" x2="16" y2="16"/></svg>
+              </div>
+              <h3>Configure Agents</h3>
+              <p>Customize org-specific AI personas, tool allowlists, model tiers, and group permissions.</p>
+              <span class="launch-arrow">Open Agents Studio →</span>
+            </a>
+
+            <a class="launch-card" href="onboarding.html">
+              <div class="launch-icon">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+              </div>
+              <h3>Invite / Create Org</h3>
+              <p>Provision a new isolated organisation workspace with its own plan, team, and bots.</p>
+              <span class="launch-arrow">Launch Org Wizard →</span>
+            </a>
+          </div>
+        </section>
+
+        <!-- Recent Org-Scoped Decisions & Conversations Preview -->
+        <section class="split-2" aria-label="Recent decisions and conversations">
+          <!-- Decision Ledger Preview (Galaxy Night Card) -->
+          <div class="night-card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Recent Decisions Captured</h2>
+                <p class="card-sub">Extracted from group chats inside <span id="dec-org-name">this org</span>.</p>
+              </div>
+              <a class="btn btn-ghost-night btn-sm" href="conversations.html">View All</a>
+            </div>
+            <div id="dash-decisions-list">
+              <p class="muted">Loading decisions…</p>
+            </div>
+          </div>
+
+          <!-- Conversations Preview -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Active Group Threads</h2>
+                <p class="card-sub">Isolated conversation memory scoped strictly to this tenant.</p>
+              </div>
+              <a class="btn btn-ghost btn-sm" href="conversations.html">Open Inbox</a>
+            </div>
+            <div class="stack-sm" id="dash-conversations-list">
+              <p class="muted">Loading conversations…</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- Multi-Org Portfolio Strip -->
+        <section class="card" aria-label="Your organisations">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Multi-Organisational Workspace Switcher</h2>
+              <p class="card-sub">Switch tenants instantly — every chart, decision, agent, and billing meter re-scopes to the selected organisation.</p>
+            </div>
+            <a class="btn btn-soft btn-sm" href="organizations.html">Control Plane →</a>
+          </div>
+          <div class="portfolio-grid" id="dash-portfolio-grid"></div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      let renderSeq = 0;
+      let lastHealth = null;
+      let initialized = false;
+
+      // Fallback org-scoped previews used ONLY if backend API is unreachable
+      const FALLBACK_DATA = {
+        org_chowkart: {
+          integrations: [
+            { id: 'int_ck_slack', platform: 'slack', label: 'ChowKart HQ Slack', status: 'connected', channel_count: 6 },
+            { id: 'int_ck_telegram', platform: 'telegram', label: 'ChowKart Ops Telegram', status: 'connected', channel_count: 2 }
+          ],
+          conversations: [
+            {
+              id: 'conv_ck_slack_launch',
+              platform: 'slack',
+              title: '#product-launch',
+              thread_id: 'slack:T0CM2SEF3PF-C0CMA2B5YSD',
+              ai_enabled: true,
+              is_private: false,
+              message_count: 3,
+              decision_count: 1,
+              last_message_preview: 'Logged decision: Ship instant rider payouts to Lagos Zone B on Friday 14:00 WAT once staging webhook retry soak finishes.',
+              last_message_at: new Date(Date.now() - 5 * 3600e3).toISOString()
+            },
+            {
+              id: 'conv_ck_tg_ops',
+              platform: 'telegram',
+              title: 'ChowKart Ops Dispatch',
+              thread_id: 'telegram:-1006051999802',
+              ai_enabled: true,
+              is_private: false,
+              message_count: 2,
+              decision_count: 1,
+              last_message_preview: 'Lekki averages 24m median dispatch vs 31m in Ikeja during peak rain hours; recommend shifting 2 backup bikes.',
+              last_message_at: new Date(Date.now() - 2 * 3600e3).toISOString()
+            }
+          ],
+          decisions: [
+            {
+              id: 'dec_ck_1',
+              conversation_title: '#product-launch',
+              platform: 'slack',
+              title: 'Launch instant rider payouts for Lagos Zone B on Friday',
+              summary: 'Approved rollout at 14:00 WAT pending 24h webhook retry soak in staging.',
+              status: 'active',
+              owner: 'Ada Okafor',
+              action_items: ['Verify Stripe webhook retry telemetry', 'Send rider SMS notice'],
+              decided_at: new Date(Date.now() - 5 * 3600e3).toISOString()
+            },
+            {
+              id: 'dec_ck_2',
+              conversation_title: 'ChowKart Ops Dispatch',
+              platform: 'telegram',
+              title: 'Rebalance 2 peak-hour riders from Lekki to Ikeja hub',
+              summary: 'Shift backup coverage between 17:00–20:00 WAT during rain surges.',
+              status: 'active',
+              owner: 'Beryl Mensah',
+              action_items: ['Update shift rota'],
+              decided_at: new Date(Date.now() - 2 * 3600e3).toISOString()
+            }
+          ],
+          usage: {
+            plan: 'pro',
+            billing_period: new Date().toISOString().slice(0, 7),
+            monthly_replies: 3420,
+            monthly_reply_limit: 10000,
+            daily_reply_limit: 500,
+            seats_used: 4,
+            seat_limit: 25,
+            active_channels: 2,
+            channel_limit: 25
+          }
+        },
+        org_acmelabs: {
+          integrations: [
+            { id: 'int_ac_slack', platform: 'slack', label: 'Acme Enterprise Grid', status: 'connected', channel_count: 14 },
+            { id: 'int_ac_discord', platform: 'discord', label: 'Acme Research Guild', status: 'connected', channel_count: 5 }
+          ],
+          conversations: [
+            {
+              id: 'conv_ac_sec',
+              platform: 'slack',
+              title: '#security-architecture',
+              thread_id: 'slack:T09ACME01-C09SEC42',
+              ai_enabled: true,
+              is_private: true,
+              message_count: 18,
+              decision_count: 2,
+              last_message_preview: 'Confirmed SAML 2.0 enforcement and 365-day retention across all enterprise Slack channels.',
+              last_message_at: new Date(Date.now() - 3 * 3600e3).toISOString()
+            }
+          ],
+          decisions: [
+            {
+              id: 'dec_ac_1',
+              conversation_title: '#security-architecture',
+              platform: 'slack',
+              title: 'Enforce SAML SSO and BYOK Anthropic routing for all prod workspaces',
+              summary: 'All Acme Labs group threads route through org-owned Anthropic keys with 365-day retention.',
+              status: 'active',
+              owner: 'Nadia Vance',
+              action_items: ['Rotate production key quarterly', 'Verify Okta SCIM sync'],
+              decided_at: new Date(Date.now() - 3 * 3600e3).toISOString()
+            }
+          ],
+          usage: {
+            plan: 'enterprise',
+            billing_period: new Date().toISOString().slice(0, 7),
+            monthly_replies: 24810,
+            monthly_reply_limit: 100000,
+            daily_reply_limit: 5000,
+            seats_used: 18,
+            seat_limit: 250,
+            active_channels: 19,
+            channel_limit: 250
+          }
+        }
+      };
+
+      function app() {
+        return window.KreuuApp || null;
+      }
+
+      function esc(str) {
+        const k = app();
+        if (k && typeof k.escapeHtml === 'function') return k.escapeHtml(str == null ? '' : String(str));
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function relTime(iso) {
+        const k = app();
+        if (k && typeof k.formatRelativeTime === 'function') return k.formatRelativeTime(iso);
+        if (!iso) return 'just now';
+        const diff = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+        if (diff < 60) return diff + 's ago';
+        if (diff < 3600) return Math.floor(diff / 60) + 'm ago';
+        if (diff < 86400) return Math.floor(diff / 3600) + 'h ago';
+        return Math.floor(diff / 86400) + 'd ago';
+      }
+
+      function notify(msg, type) {
+        const k = app();
+        if (k && typeof k.toast === 'function') k.toast(msg, type || 'info');
+      }
+
+      function initials(name) {
+        const parts = String(name || 'KR').trim().split(/\s+/);
+        return ((parts[0] || 'K')[0] + (parts[1] ? parts[1][0] : (parts[0] || 'R')[1] || '')).toUpperCase();
+      }
+
+      function planQuotaFallback(plan) {
+        const p = String(plan || 'free').toLowerCase();
+        if (p === 'enterprise') return { monthly_reply_limit: 100000, seat_limit: 250, channel_limit: 250 };
+        if (p === 'pro') return { monthly_reply_limit: 10000, seat_limit: 25, channel_limit: 25 };
+        return { monthly_reply_limit: 500, seat_limit: 5, channel_limit: 3 };
+      }
+
+      async function apiFetch(path, options) {
+        const k = app();
+        if (k && typeof k.api === 'function') {
+          return await k.api(path, options);
+        }
+        const base = window.location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8000';
+        const res = await fetch(base + path, options);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      }
+
+      function getFallbackBundle(org) {
+        const match = FALLBACK_DATA[org.id] || FALLBACK_DATA['org_' + org.slug];
+        if (match) return match;
+        const q = planQuotaFallback(org.plan);
+        return {
+          integrations: [],
+          conversations: [],
+          decisions: [],
+          usage: {
+            plan: org.plan || 'free',
+            billing_period: new Date().toISOString().slice(0, 7),
+            monthly_replies: 0,
+            monthly_reply_limit: q.monthly_reply_limit,
+            daily_reply_limit: org.daily_reply_limit || 50,
+            seats_used: org.member_count || 1,
+            seat_limit: q.seat_limit,
+            active_channels: org.conversation_count || 0,
+            channel_limit: q.channel_limit
+          }
+        };
+      }
+
+      function renderHealth(health, live) {
+        lastHealth = health;
+        const pill = document.getElementById('health-status-pill');
+        const dot = document.getElementById('health-dot');
+        const txt = document.getElementById('health-status-text');
+        const aiEl = document.getElementById('health-ai-ready');
+        const platEl = document.getElementById('health-platforms');
+        const dispEl = document.getElementById('health-dispatch');
+        const storeEl = document.getElementById('health-store');
+        const modeBadge = document.getElementById('hero-mode-badge');
+
+        const isDemo = !live || !health || health.status === 'demo' || health.status === 'offline';
+        if (isDemo) {
+          const fallbackPlats = (health && Array.isArray(health.configured_platforms)) ? health.configured_platforms : [];
+          dot.className = 'status-dot degraded';
+          txt.textContent = (health && health.service ? health.service : 'Local Fallback') + ' · DEMO';
+          modeBadge.className = 'badge badge-warn';
+          modeBadge.textContent = 'Local Demo Mode';
+          aiEl.innerHTML = health && health.ai_ready
+            ? '<span class="status-dot degraded"></span> Simulated (Demo)'
+            : '<span class="status-dot degraded"></span> Standby (Local)';
+          platEl.innerHTML = fallbackPlats.length
+            ? fallbackPlats.map(function (p) {
+                return '<span class="platform-badge ' + esc(String(p).toLowerCase()) + '">' + esc(p) + '</span>';
+              }).join('')
+            : '<span class="badge badge-muted">Start FastAPI for live probe</span>';
+          dispEl.innerHTML = '<span class="code-pill">' + esc((health && health.dispatch_mode) || 'in_process') + '</span>';
+          storeEl.innerHTML = '<span class="code-pill">' + esc((health && health.conversation_store) || 'memory') + '</span>';
+          return;
+        }
+
+        const isOk = health.status === 'ok' || health.status === 'healthy';
+        dot.className = 'status-dot ' + (isOk ? 'online' : 'degraded');
+        txt.textContent = (health.service || 'kreuu-backend') + ' · ' + (health.status || 'ok').toUpperCase();
+        modeBadge.className = 'badge badge-success';
+        modeBadge.textContent = 'Live API Connected';
+
+        aiEl.innerHTML = health.ai_ready
+          ? '<span class="status-dot online"></span> Ready'
+          : '<span class="status-dot degraded"></span> Mock / Unconfigured';
+
+        const plats = Array.isArray(health.configured_platforms) ? health.configured_platforms : [];
+        if (plats.length) {
+          platEl.innerHTML = plats.map(function (p) {
+            return '<span class="platform-badge ' + esc(String(p).toLowerCase()) + '">' + esc(p) + '</span>';
+          }).join('');
+        } else {
+          platEl.innerHTML = '<span class="badge badge-muted">None configured in .env</span>';
+        }
+
+        dispEl.innerHTML = '<span class="code-pill">' + esc(health.dispatch_mode || 'direct') + '</span>';
+        storeEl.innerHTML = '<span class="code-pill">' + esc(health.conversation_store || 'memory') + '</span>';
+        if (pill) pill.title = 'Last checked ' + new Date().toLocaleTimeString();
+      }
+
+      async function probeHealth(showToast) {
+        try {
+          const k = app();
+          const data = k && typeof k.refreshHealth === 'function'
+            ? await k.refreshHealth()
+            : await apiFetch('/health');
+          if (data && typeof data === 'object' && ('status' in data || 'ai_ready' in data)) {
+            const isLive = data.status !== 'demo' && data.status !== 'offline';
+            renderHealth(data, isLive);
+            if (showToast) {
+              notify(
+                isLive
+                  ? 'Backend /health responded: ' + (data.status || 'ok')
+                  : 'Backend API unreachable — running in local demo fallback mode.',
+                isLive ? 'success' : 'warn'
+              );
+            }
+            return isLive;
+          }
+          renderHealth(null, false);
+          return false;
+        } catch (_err) {
+          renderHealth(null, false);
+          if (showToast) notify('Backend API unreachable — running in local demo fallback mode.', 'warn');
+          return false;
+        }
+      }
+
+      let lastTunnelUrl = null;
+
+      function renderTunnel(data) {
+        const dot = document.getElementById('tunnel-dot');
+        const txt = document.getElementById('tunnel-status-text');
+        const link = document.getElementById('tunnel-url-link');
+        const copyBtn = document.getElementById('btn-copy-tunnel');
+        if (!dot || !txt || !link || !copyBtn) return;
+
+        if (!data || !data.configured || !data.public_url) {
+          lastTunnelUrl = null;
+          dot.className = 'status-dot degraded';
+          txt.textContent = 'Not configured';
+          link.style.display = 'none';
+          copyBtn.style.display = 'none';
+          return;
+        }
+
+        lastTunnelUrl = data.public_url;
+        link.textContent = data.public_url;
+        link.href = data.public_url + '/app/dashboard.html';
+        link.style.display = 'inline-flex';
+        copyBtn.style.display = 'inline-flex';
+
+        if (data.reachable) {
+          dot.className = 'status-dot online';
+          txt.textContent = 'Online' + (data.latency_ms != null ? ' · ' + data.latency_ms + 'ms' : '');
+        } else {
+          dot.className = 'status-dot degraded';
+          txt.textContent = 'Unreachable' + (data.error ? ' (' + data.error + ')' : '');
+        }
+      }
+
+      async function probeTunnel(showToast) {
+        const txt = document.getElementById('tunnel-status-text');
+        if (txt && showToast) txt.textContent = 'Probing tunnel…';
+        try {
+          const data = await apiFetch('/health/tunnel');
+          renderTunnel(data);
+          if (showToast) {
+            notify(
+              data.reachable
+                ? 'Public tunnel is live (' + data.latency_ms + 'ms): ' + data.public_url
+                : (data.configured ? 'Tunnel unreachable: ' + (data.error || 'offline') : 'No public tunnel configured yet.'),
+              data.reachable ? 'success' : 'warn'
+            );
+          }
+          return data;
+        } catch (_err) {
+          renderTunnel(null);
+          if (showToast) notify('Could not probe /health/tunnel.', 'warn');
+          return null;
+        }
+      }
+
+      function renderOrgHero(org) {
+        const slug = org.slug || 'workspace';
+        const ns = org.isolation_namespace || ('platform:' + slug + '-<group>');
+        const plan = String(org.plan || 'free').toUpperCase();
+        const provider = org.default_provider || 'claude';
+        const model = org.default_model || 'claude-sonnet-4-5';
+
+        document.getElementById('hero-org-avatar').textContent = initials(org.name);
+        document.getElementById('hero-org-name').textContent = org.name || 'Unnamed Organisation';
+        document.getElementById('hero-plan-badge').textContent = plan + ' PLAN';
+        document.getElementById('hero-ai-badge').textContent = provider + ' · ' + model;
+        document.getElementById('hero-isolation-ns').textContent = ns;
+        document.getElementById('dec-org-name').textContent = org.name || 'this org';
+        document.getElementById('launch-org-label').textContent = org.name || 'active organisation';
+        document.getElementById('dash-subtitle').textContent =
+          'Viewing isolated telemetry, decisions, and channels for ' + (org.name || 'your organisation') + '.';
+
+        const metaParts = [
+          '<span>Slug: <strong class="mono" style="color:var(--star)">' + esc(slug) + '</strong></span>',
+          org.domain ? '<span>Domain: <strong style="color:var(--star)">' + esc(org.domain) + '</strong></span>' : '<span>No verified domain</span>',
+          org.sso_enabled ? '<span class="badge badge-lime">SSO Enforced</span>' : '<span>Standard Auth</span>',
+          '<span>Retention: <strong style="color:var(--star)">' + esc(org.data_retention_days || 180) + 'd</strong></span>'
+        ];
+        document.getElementById('hero-org-meta').innerHTML = metaParts.join(' <span style="opacity:.4">•</span> ');
+      }
+
+      function renderKPIs(org, integrations, conversations, decisions, usage) {
+        const activeIntegrations = integrations.filter(function (i) { return i.status !== 'disconnected'; });
+        const uniquePlatforms = Array.from(new Set(activeIntegrations.map(function (i) { return i.platform; })));
+        document.getElementById('kpi-platforms-val').textContent = String(activeIntegrations.length);
+        document.getElementById('kpi-platforms-badge').textContent = activeIntegrations.length + ' connected';
+        document.getElementById('kpi-platforms-meta').textContent =
+          uniquePlatforms.length ? uniquePlatforms.map(function (p) { return p[0].toUpperCase() + p.slice(1); }).join(' · ') : 'No platforms linked yet';
+
+        const activeChannels = usage && typeof usage.active_channels === 'number' ? usage.active_channels : conversations.length;
+        const channelLimit = (usage && (usage.channel_limit || usage.channels_limit)) || planQuotaFallback(org.plan).channel_limit;
+        document.getElementById('kpi-channels-val').textContent = activeChannels + ' / ' + channelLimit;
+        document.getElementById('kpi-channels-badge').textContent = conversations.filter(function (c) { return c.ai_enabled !== false; }).length + ' AI active';
+        document.getElementById('kpi-channels-meta').textContent = 'Org-scoped isolated threads';
+
+        const activeDecs = decisions.filter(function (d) { return d.status !== 'superseded'; }).length;
+        const supersededDecs = decisions.length - activeDecs;
+        document.getElementById('kpi-decisions-val').textContent = String(decisions.length);
+        document.getElementById('kpi-decisions-badge').textContent = activeDecs + ' active';
+        document.getElementById('kpi-decisions-meta').textContent =
+          supersededDecs > 0 ? activeDecs + ' active · ' + supersededDecs + ' superseded' : 'Logged in Decision Ledger';
+
+        const used = usage && typeof usage.monthly_replies === 'number'
+          ? usage.monthly_replies
+          : (usage && typeof usage.monthly_replies_used === 'number' ? usage.monthly_replies_used : 0);
+        const limit = (usage && (usage.monthly_reply_limit || usage.monthly_replies_limit)) || planQuotaFallback(org.plan).monthly_reply_limit;
+        const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+        const alertAt = (usage && usage.overage_alert_percent) || org.overage_alert_percent || 80;
+
+        document.getElementById('kpi-usage-val').textContent = used.toLocaleString();
+        document.getElementById('kpi-usage-pct').textContent = pct + '%';
+        document.getElementById('kpi-usage-pct').className =
+          'badge ' + (pct >= 95 ? 'badge-danger' : pct >= alertAt ? 'badge-warn' : 'badge-lime');
+        const bar = document.getElementById('kpi-usage-bar');
+        bar.style.width = pct + '%';
+        bar.className = 'meter-fill' + (pct >= 95 ? ' danger' : pct >= alertAt ? ' warn' : '');
+        document.getElementById('kpi-usage-meta').textContent =
+          'of ' + limit.toLocaleString() + ' replies (' + String(org.plan || 'free').toUpperCase() + ' tier)';
+      }
+
+      function renderDecisions(decisions) {
+        const wrap = document.getElementById('dash-decisions-list');
+        if (!decisions.length) {
+          wrap.innerHTML =
+            '<div class="empty-state" style="background:rgba(243,241,255,.04);border-color:rgba(243,241,255,.18)">' +
+              '<p style="margin:0;color:var(--star);font-weight:600">No decisions captured yet</p>' +
+              '<p class="muted" style="margin:0;font-size:.84rem">Mention @kreuu in a connected Slack, Telegram, or Discord group to record decisions here.</p>' +
+              '<a class="btn btn-lime btn-sm" href="integrations.html">Connect a Group</a>' +
+            '</div>';
+          return;
+        }
+        const sorted = decisions.slice().sort(function (a, b) {
+          return new Date(b.decided_at || b.created_at || 0).getTime() - new Date(a.decided_at || a.created_at || 0).getTime();
+        }).slice(0, 5);
+
+        wrap.innerHTML = sorted.map(function (d) {
+          const isOld = d.status === 'superseded';
+          const actionsCount = Array.isArray(d.action_items) ? d.action_items.length : 0;
+          const headline = d.title || d.summary || 'Recorded decision';
+          const body = d.title && d.summary ? d.summary : '';
+          const channelLabel = d.conversation_title || d.channel_title || 'Group thread';
+          const ts = d.decided_at || d.created_at;
+          return (
+            '<article class="decision-item' + (isOld ? ' superseded' : '') + '">' +
+              '<div class="decision-dot" aria-hidden="true"></div>' +
+              '<div>' +
+                '<div class="decision-title">' + esc(headline) + '</div>' +
+                (body ? '<div class="decision-summary">' + esc(body) + '</div>' : '') +
+                '<div class="decision-meta">' +
+                  '<span class="platform-badge ' + esc(d.platform || 'slack') + '">' + esc(d.platform || 'slack') + '</span>' +
+                  '<span>' + esc(channelLabel) + '</span>' +
+                  '<span>Owner: <b>' + esc(d.owner || 'Unassigned') + '</b></span>' +
+                  (actionsCount ? '<span>' + actionsCount + ' action' + (actionsCount > 1 ? 's' : '') + '</span>' : '') +
+                  '<span>' + esc(relTime(ts)) + '</span>' +
+                '</div>' +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+      }
+
+      function renderConversations(conversations) {
+        const wrap = document.getElementById('dash-conversations-list');
+        if (!conversations.length) {
+          wrap.innerHTML =
+            '<div class="empty-state">' +
+              '<p style="margin:0;font-weight:650">No active group threads in this org</p>' +
+              '<p class="muted" style="margin:0;font-size:.84rem">Connect Slack, Telegram, or Discord to start isolating channels.</p>' +
+              '<a class="btn btn-primary btn-sm" href="integrations.html">Connect Platform</a>' +
+            '</div>';
+          return;
+        }
+        const sorted = conversations.slice().sort(function (a, b) {
+          return new Date(b.last_message_at || b.last_activity_at || 0).getTime() - new Date(a.last_message_at || a.last_activity_at || 0).getTime();
+        }).slice(0, 4);
+
+        wrap.innerHTML = sorted.map(function (c) {
+          const extId = c.external_id || c.external_group_id || '';
+          const preview = c.last_message_preview || ('Isolated group thread · ' + (c.participant_count || c.member_count || 0) + ' participants');
+          const lastAt = c.last_message_at || c.last_activity_at;
+          return (
+            '<div class="conv-item">' +
+              '<div class="row-between">' +
+                '<div class="row" style="gap:8px">' +
+                  '<span class="platform-badge ' + esc(c.platform || 'slack') + '">' + esc(c.platform || 'slack') + '</span>' +
+                  '<strong>' + esc(c.title || extId) + '</strong>' +
+                '</div>' +
+                '<div class="row" style="gap:6px">' +
+                  (c.is_private ? '<span class="badge badge-warn">Private</span>' : '') +
+                  (c.ai_enabled !== false ? '<span class="badge badge-success">AI On</span>' : '<span class="badge badge-muted">Paused</span>') +
+                '</div>' +
+              '</div>' +
+              '<p class="conv-preview">' + esc(preview) + '</p>' +
+              '<div class="row-between" style="font-size:.76rem">' +
+                '<span class="code-pill">' + esc(c.thread_id || ((c.platform || 'slack') + ':' + extId)) + '</span>' +
+                '<span class="muted">' + (c.message_count || 0) + ' msgs · ' + (c.decision_count || 0) + ' decisions · ' + esc(relTime(lastAt)) + '</span>' +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      function renderPortfolio(orgs, activeOrgId) {
+        const grid = document.getElementById('dash-portfolio-grid');
+        if (!orgs || !orgs.length) {
+          grid.innerHTML = '<p class="muted">No organisations available.</p>';
+          return;
+        }
+        grid.innerHTML = orgs.map(function (o) {
+          const isActive = o.id === activeOrgId;
+          const mems = (o.counts && o.counts.members != null) ? o.counts.members : (o.member_count || 0);
+          const integs = (o.counts && o.counts.integrations != null) ? o.counts.integrations : (o.integration_count || 0);
+          const convs = (o.counts && o.counts.conversations != null) ? o.counts.conversations : (o.conversation_count || 0);
+          return (
+            '<div class="portfolio-card' + (isActive ? ' active' : '') + '">' +
+              '<div class="row-between">' +
+                '<div class="row" style="gap:10px">' +
+                  '<div class="org-avatar">' + esc(initials(o.name)) + '</div>' +
+                  '<div>' +
+                    '<strong style="display:block;font-size:.94rem">' + esc(o.name) + '</strong>' +
+                    '<small class="muted mono">' + esc(o.slug || o.id) + '</small>' +
+                  '</div>' +
+                '</div>' +
+                '<span class="badge ' + (o.plan === 'enterprise' ? 'badge-night' : o.plan === 'pro' ? 'badge-violet' : 'badge-lime') + '">' + esc(String(o.plan || 'free').toUpperCase()) + '</span>' +
+              '</div>' +
+              '<div class="row" style="font-size:.8rem;color:var(--muted);gap:12px">' +
+                '<span>' + mems + ' members</span>' +
+                '<span>' + integs + ' platforms</span>' +
+                '<span>' + convs + ' threads</span>' +
+              '</div>' +
+              '<div class="row-between" style="margin-top:auto">' +
+                '<span class="code-pill" style="font-size:.72rem">platform:' + esc(o.slug || 'org') + '-*</span>' +
+                (isActive
+                  ? '<span class="badge badge-success">Active Tenant</span>'
+                  : '<button type="button" class="btn btn-primary btn-sm" data-switch-org="' + esc(o.id) + '">Switch</button>') +
+              '</div>' +
+            '</div>'
+          );
+        }).join('');
+
+        grid.querySelectorAll('[data-switch-org]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const targetId = btn.getAttribute('data-switch-org');
+            const k = app();
+            if (k && typeof k.setActiveOrg === 'function') {
+              k.setActiveOrg(targetId);
+              notify('Switched active organisation.', 'success');
+            }
+          });
+        });
+      }
+
+      async function loadDashboard() {
+        const mySeq = ++renderSeq;
+        const k = app();
+        let activeOrg = k && typeof k.getActiveOrg === 'function' ? k.getActiveOrg() : null;
+        let allOrgs = k && typeof k.getOrgs === 'function' ? k.getOrgs() : [];
+
+        // Refresh org list from API when available
+        try {
+          const remoteOrgs = await apiFetch('/api/orgs');
+          if (Array.isArray(remoteOrgs) && remoteOrgs.length) {
+            allOrgs = remoteOrgs;
+            if (k && typeof k.saveOrgs === 'function') k.saveOrgs(remoteOrgs);
+            if (!activeOrg || !remoteOrgs.some(function (o) { return o.id === activeOrg.id; })) {
+              activeOrg = remoteOrgs[0];
+            } else {
+              activeOrg = remoteOrgs.find(function (o) { return o.id === activeOrg.id; }) || activeOrg;
+            }
+          }
+        } catch (_err) {
+          // Use local state fallback silently
+        }
+
+        if (mySeq !== renderSeq) return;
+
+        if (!activeOrg) {
+          activeOrg = allOrgs[0] || {
+            id: 'org_chowkart',
+            name: 'ChowKart',
+            slug: 'chowkart',
+            plan: 'pro',
+            domain: 'chowkart.io',
+            default_provider: 'claude',
+            default_model: 'claude-sonnet-4-5',
+            data_retention_days: 180
+          };
+        }
+
+        renderOrgHero(activeOrg);
+        renderPortfolio(allOrgs.length ? allOrgs : [activeOrg], activeOrg.id);
+
+        const fb = getFallbackBundle(activeOrg);
+        const orgId = encodeURIComponent(activeOrg.id);
+
+        const results = await Promise.allSettled([
+          probeHealth(false),
+          apiFetch('/api/orgs/' + orgId + '/integrations'),
+          apiFetch('/api/orgs/' + orgId + '/conversations'),
+          apiFetch('/api/orgs/' + orgId + '/decisions'),
+          apiFetch('/api/orgs/' + orgId + '/usage'),
+          probeTunnel(false)
+        ]);
+
+        if (mySeq !== renderSeq) return;
+
+        const integrations = results[1].status === 'fulfilled' && Array.isArray(results[1].value)
+          ? results[1].value : fb.integrations;
+        const conversations = results[2].status === 'fulfilled' && Array.isArray(results[2].value)
+          ? results[2].value : fb.conversations;
+        const decisions = results[3].status === 'fulfilled' && Array.isArray(results[3].value)
+          ? results[3].value : fb.decisions;
+        const usage = results[4].status === 'fulfilled' && results[4].value && typeof results[4].value === 'object'
+          ? results[4].value : fb.usage;
+
+        renderKPIs(activeOrg, integrations, conversations, decisions, usage);
+        renderDecisions(decisions);
+        renderConversations(conversations);
+      }
+
+      function wireActions() {
+        const copyBtn = document.getElementById('btn-copy-ns');
+        if (copyBtn) {
+          copyBtn.addEventListener('click', function () {
+            const txt = document.getElementById('hero-isolation-ns').textContent;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(function () {
+                notify('Copied tenant namespace: ' + txt, 'success');
+              }).catch(function () {
+                notify('Namespace: ' + txt, 'info');
+              });
+            } else {
+              notify('Namespace: ' + txt, 'info');
+            }
+          });
+        }
+
+        const pingBtn = document.getElementById('btn-ping-health');
+        if (pingBtn) {
+          pingBtn.addEventListener('click', function () {
+            probeHealth(true);
+            probeTunnel(false);
+          });
+        }
+
+        const checkTunnelBtn = document.getElementById('btn-check-tunnel');
+        if (checkTunnelBtn) {
+          checkTunnelBtn.addEventListener('click', function () {
+            probeTunnel(true);
+          });
+        }
+
+        const copyTunnelBtn = document.getElementById('btn-copy-tunnel');
+        if (copyTunnelBtn) {
+          copyTunnelBtn.addEventListener('click', function () {
+            if (!lastTunnelUrl) return;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(lastTunnelUrl).then(function () {
+                notify('Copied tunnel URL: ' + lastTunnelUrl, 'success');
+              }).catch(function () {
+                notify('Tunnel URL: ' + lastTunnelUrl, 'info');
+              });
+            }
+          });
+        }
+
+        const refreshBtn = document.getElementById('btn-refresh-dash');
+        if (refreshBtn) {
+          refreshBtn.addEventListener('click', function () {
+            loadDashboard().then(function () {
+              notify('Dashboard refreshed for active organisation.', 'success');
+            });
+          });
+        }
+      }
+
+      function init() {
+        if (initialized) return;
+        initialized = true;
+        wireActions();
+        loadDashboard();
+      }
+
+      window.addEventListener('kreuu:ready', function () {
+        if (!initialized) init();
+        else loadDashboard();
+      });
+
+      window.addEventListener('kreuu:org-changed', function () {
+        loadDashboard();
+      });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        // Give KreuuApp a tick to initialize if ready hasn't fired yet
+        setTimeout(init, 60);
+      });
+    })();
+  </script>
+</body>
+</html>

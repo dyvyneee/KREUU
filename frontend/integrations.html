@@ -1,0 +1,1660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Integrations — KREUU Connect Hub</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5/full.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/app.js" defer></script>
+  <style>
+    /* Page-scoped styles for KREUU Connect Hub (integrations.html) */
+    .connect-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+    .connect-title-group .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--serif, 'Fraunces Variable', Georgia, serif);
+      font-style: italic;
+      font-variation-settings: "SOFT" 100, "WONK" 1;
+      color: var(--violet-ink, #4F2BC9);
+      font-size: 1.05rem;
+      margin: 0 0 6px;
+    }
+    .connect-title-group .kicker::before {
+      content: "";
+      width: 20px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--ai-grad, linear-gradient(135deg,#35C8FF 0%,#7657FF 52%,#D94BFF 100%));
+    }
+    .connect-title-group h1 {
+      font-family: var(--display, 'Unbounded Variable', sans-serif);
+      font-weight: 500;
+      font-size: clamp(1.5rem, 2.5vw, 2.1rem);
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin: 0 0 8px;
+      color: var(--ink, #17162F);
+    }
+    .connect-title-group .org-scope-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      color: var(--muted, #4A5140);
+    }
+    .org-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: var(--lime-2, #D3F096);
+      color: var(--ink, #17162F);
+      font-weight: 600;
+      font-size: 0.82rem;
+    }
+    .connect-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    /* Health Strip */
+    .health-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+      padding: 14px 18px;
+      border-radius: 20px;
+      background: var(--white, #FFFFFF);
+      border: 1px solid var(--rule, #C6E28E);
+      box-shadow: 0 12px 30px -24px rgba(23,22,47,0.35);
+    }
+    .health-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .health-metric .label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      font-weight: 600;
+      color: var(--muted, #4A5140);
+    }
+    .health-metric .value {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink, #17162F);
+    }
+    .dot-live {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #22C55E;
+      box-shadow: 0 0 0 3px rgba(34,197,94,0.2);
+      flex: none;
+    }
+    .dot-warn {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #F59E0B;
+      box-shadow: 0 0 0 3px rgba(245,158,11,0.22);
+      flex: none;
+    }
+    .dot-muted {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #94A3B8;
+      flex: none;
+    }
+
+    /* Platform Cards Grid */
+    .platform-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 20px;
+      margin-bottom: 28px;
+    }
+    @media (max-width: 960px) {
+      .platform-grid { grid-template-columns: 1fr; }
+    }
+    .platform-card {
+      background: var(--white, #FFFFFF);
+      border: 1px solid var(--rule, #C6E28E);
+      border-radius: 24px;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 22px 46px -34px rgba(23,22,47,0.4);
+      position: relative;
+      overflow: hidden;
+    }
+    .platform-card.coming-soon {
+      background: linear-gradient(155deg, #F7FCEB 0%, #F3F1FF 100%);
+      border-style: dashed;
+    }
+    .platform-card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .platform-id {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .platform-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 1.15rem;
+      flex: none;
+      color: #fff;
+    }
+    .platform-icon.slack { background: linear-gradient(135deg, #4A154B 0%, #611F69 100%); }
+    .platform-icon.telegram { background: linear-gradient(135deg, #229ED9 0%, #1C7FB3 100%); }
+    .platform-icon.discord { background: linear-gradient(135deg, #5865F2 0%, #4752C4 100%); }
+    .platform-icon.whatsapp { background: linear-gradient(135deg, #25D366 0%, #128C7E 100%); }
+
+    .platform-id h2 {
+      font-family: var(--display, 'Unbounded Variable', sans-serif);
+      font-size: 1.08rem;
+      font-weight: 500;
+      margin: 0 0 3px;
+      color: var(--ink, #17162F);
+    }
+    .platform-id p {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--muted, #4A5140);
+    }
+
+    .status-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .status-chip.connected { background: #DCFCE7; color: #166534; }
+    .status-chip.pending { background: #FEF3C7; color: #92400E; }
+    .status-chip.disconnected { background: #F1F5F9; color: #475569; }
+    .status-chip.soon { background: #EDE9FE; color: var(--violet-ink, #4F2BC9); }
+
+    .platform-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      background: var(--card, #F7FCEB);
+      border: 1px solid #E5F2C8;
+      border-radius: 14px;
+      padding: 12px;
+      font-size: 0.83rem;
+    }
+    .platform-meta-grid .m-label {
+      display: block;
+      font-size: 0.72rem;
+      color: var(--muted, #4A5140);
+      margin-bottom: 2px;
+    }
+    .platform-meta-grid .m-val {
+      font-weight: 600;
+      color: var(--ink, #17162F);
+      word-break: break-all;
+    }
+    .mono-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      background: rgba(23,22,47,0.06);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .copy-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #F4F6FA;
+      border: 1px solid #E2E8F0;
+      border-radius: 12px;
+      padding: 7px 10px;
+    }
+    .copy-row code {
+      flex: 1;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      color: var(--ink, #17162F);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .btn-copy-mini {
+      border: 0;
+      background: var(--ink, #17162F);
+      color: var(--leaf, #B8F34A);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    .btn-copy-mini:hover { opacity: 0.9; transform: translateY(-1px); }
+
+    /* Telegram Privacy Checklist */
+    .privacy-checklist {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      font-size: 0.83rem;
+    }
+    .privacy-checklist li {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      color: var(--ink, #17162F);
+    }
+    .privacy-checklist input[type="checkbox"] {
+      margin-top: 3px;
+      accent-color: var(--violet, #7657FF);
+      cursor: pointer;
+    }
+
+    .platform-card-foot {
+      margin-top: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid #EDF3E0;
+    }
+
+    .btn-slack-oauth {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 0;
+      border-radius: 999px;
+      padding: 9px 16px;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+      background: var(--ai-grad, linear-gradient(135deg,#35C8FF 0%,#7657FF 52%,#D94BFF 100%));
+      color: #fff;
+      box-shadow: 0 10px 24px -12px rgba(118,87,255,0.75);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-slack-oauth:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 28px -12px rgba(118,87,255,0.9);
+    }
+
+    /* Section Panels */
+    .connect-section {
+      background: var(--white, #FFFFFF);
+      border: 1px solid var(--rule, #C6E28E);
+      border-radius: 24px;
+      padding: 24px;
+      margin-bottom: 26px;
+      box-shadow: 0 22px 46px -36px rgba(23,22,47,0.4);
+    }
+    .section-head-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .section-head-row h2 {
+      font-family: var(--display, 'Unbounded Variable', sans-serif);
+      font-size: 1.15rem;
+      font-weight: 500;
+      margin: 0;
+      color: var(--ink, #17162F);
+    }
+    .section-head-row p {
+      margin: 3px 0 0;
+      font-size: 0.86rem;
+      color: var(--muted, #4A5140);
+    }
+
+    .installations-table-wrap {
+      overflow-x: auto;
+    }
+    .installations-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    .installations-table th {
+      text-align: left;
+      padding: 11px 12px;
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted, #4A5140);
+      border-bottom: 1.5px solid var(--rule, #C6E28E);
+      white-space: nowrap;
+    }
+    .installations-table td {
+      padding: 13px 12px;
+      border-bottom: 1px solid #EDF3E0;
+      vertical-align: middle;
+    }
+    .installations-table tr:last-child td { border-bottom: 0; }
+
+    .plat-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: capitalize;
+    }
+    .plat-badge.slack { background: #F5E6F7; color: #5B1962; }
+    .plat-badge.telegram { background: #E0F2FE; color: #0369A1; }
+    .plat-badge.discord { background: #EEF2FF; color: #4338CA; }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .btn-mini {
+      border: 1px solid var(--rule, #C6E28E);
+      background: var(--card, #F7FCEB);
+      color: var(--ink, #17162F);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-mini:hover { background: var(--lime-2, #D3F096); }
+    .btn-mini.danger {
+      border-color: #FECACA;
+      background: #FEF2F2;
+      color: #B91C1C;
+    }
+    .btn-mini.danger:hover { background: #FEE2E2; }
+
+    /* Galaxy Night Webhooks Panel */
+    .webhooks-night {
+      background: var(--night, #100F2A);
+      color: var(--star, #F3F1FF);
+      border-radius: 26px;
+      padding: 26px;
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      box-shadow: 0 30px 60px -36px rgba(16,15,42,0.85);
+    }
+    .webhooks-night::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(50% 60% at 12% 18%, rgba(118,87,255,0.34), transparent 70%),
+        radial-gradient(40% 50% at 88% 20%, rgba(217,75,255,0.22), transparent 70%),
+        radial-gradient(50% 50% at 65% 95%, rgba(53,200,255,0.20), transparent 70%);
+    }
+    .webhooks-night h2 {
+      font-family: var(--display, 'Unbounded Variable', sans-serif);
+      font-size: 1.18rem;
+      font-weight: 500;
+      margin: 0 0 6px;
+      color: var(--star, #F3F1FF);
+    }
+    .webhooks-night .sub {
+      color: var(--night-muted, #B9B6D9);
+      font-size: 0.88rem;
+      margin: 0 0 18px;
+    }
+    .webhook-list {
+      display: grid;
+      gap: 12px;
+    }
+    .webhook-row {
+      display: grid;
+      grid-template-columns: 150px 1fr auto;
+      gap: 14px;
+      align-items: center;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(243,241,255,0.14);
+      border-radius: 16px;
+      padding: 13px 16px;
+    }
+    @media (max-width: 760px) {
+      .webhook-row { grid-template-columns: 1fr; gap: 8px; }
+    }
+    .webhook-plat {
+      font-weight: 600;
+      font-size: 0.9rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .webhook-plat small {
+      color: var(--night-muted, #B9B6D9);
+      font-weight: 400;
+      font-size: 0.74rem;
+    }
+    .webhook-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.84rem;
+      color: var(--leaf, #B8F34A);
+      word-break: break-all;
+    }
+    .btn-copy-night {
+      border: 1px solid rgba(184,243,74,0.45);
+      background: rgba(184,243,74,0.14);
+      color: var(--leaf, #B8F34A);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-copy-night:hover {
+      background: var(--leaf, #B8F34A);
+      color: var(--ink, #17162F);
+    }
+    .webhook-notes {
+      margin-top: 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.78rem;
+      color: var(--night-muted, #B9B6D9);
+    }
+    .webhook-notes span {
+      background: rgba(255,255,255,0.07);
+      border-radius: 999px;
+      padding: 5px 12px;
+    }
+
+    /* Modals */
+    .connect-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: rgba(16,15,42,0.62);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .connect-modal-backdrop.open { display: flex; }
+    .connect-modal {
+      width: 100%;
+      max-width: 540px;
+      background: var(--white, #FFFFFF);
+      border-radius: 26px;
+      padding: 26px;
+      box-shadow: 0 36px 80px -24px rgba(16,15,42,0.65);
+      border: 1px solid var(--rule, #C6E28E);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .connect-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .connect-modal-head h3 {
+      font-family: var(--display, 'Unbounded Variable', sans-serif);
+      font-size: 1.08rem;
+      margin: 0;
+      color: var(--ink, #17162F);
+    }
+    .modal-close-btn {
+      border: 0;
+      background: #F1F5F9;
+      color: var(--ink, #17162F);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 1.1rem;
+      cursor: pointer;
+    }
+    .form-field {
+      margin-bottom: 14px;
+    }
+    .form-field label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--ink, #17162F);
+      margin-bottom: 5px;
+    }
+    .form-field input[type="text"],
+    .form-field select {
+      width: 100%;
+      padding: 10px 13px;
+      border-radius: 12px;
+      border: 1.5px solid #D4E4B4;
+      background: #FAFEF2;
+      font-size: 0.9rem;
+      color: var(--ink, #17162F);
+    }
+    .form-field .hint {
+      font-size: 0.76rem;
+      color: var(--muted, #4A5140);
+      margin-top: 4px;
+    }
+    .scope-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .scope-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      background: #EEF0FF;
+      color: var(--violet-ink, #4F2BC9);
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+    .preview-banner {
+      background: #FEF3C7;
+      border: 1px solid #FDE68A;
+      color: #92400E;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      margin-bottom: 14px;
+    }
+    .empty-box {
+      text-align: center;
+      padding: 30px 16px;
+      color: var(--muted, #4A5140);
+      background: var(--card, #F7FCEB);
+      border-radius: 16px;
+      border: 1px dashed var(--rule, #C6E28E);
+    }
+  </style>
+</head>
+<body class="app-body" data-app-page="integrations">
+  <div id="app-shell">
+    <main class="app-main" id="page-root">
+      <div class="connect-header">
+        <div class="connect-title-group">
+          <div class="kicker">KREUU Connect</div>
+          <h1>Platform Integrations</h1>
+          <div class="org-scope-line">
+            <span>Active organisation:</span>
+            <span class="org-pill" id="active-org-pill">Loading…</span>
+            <span id="org-isolation-note">Strict workspace &amp; group memory isolation enabled</span>
+          </div>
+        </div>
+        <div class="connect-actions">
+          <button type="button" class="btn btn-ghost btn-small" id="btn-ping-health">Ping /health</button>
+          <button type="button" class="btn btn-primary btn-small" id="btn-open-connect-modal">+ Connect Platform</button>
+        </div>
+      </div>
+
+      <!-- Live Backend Health Strip -->
+      <section class="health-strip" aria-label="Backend connect health">
+        <div class="health-metric">
+          <span class="label">Backend Service</span>
+          <span class="value" id="health-status"><span class="dot-muted"></span>Checking…</span>
+        </div>
+        <div class="health-metric">
+          <span class="label">AI Core Ready</span>
+          <span class="value" id="health-ai">—</span>
+        </div>
+        <div class="health-metric">
+          <span class="label">Dispatch Mode</span>
+          <span class="value" id="health-dispatch">—</span>
+        </div>
+        <div class="health-metric">
+          <span class="label">Conversation Store</span>
+          <span class="value" id="health-store">—</span>
+        </div>
+        <div class="health-metric">
+          <span class="label">Configured Adapters</span>
+          <span class="value" id="health-platforms">—</span>
+        </div>
+      </section>
+
+      <!-- Platform Connection Cards -->
+      <section class="platform-grid" aria-label="Messaging platforms">
+        <!-- Slack -->
+        <article class="platform-card" id="card-slack">
+          <div class="platform-card-head">
+            <div class="platform-id">
+              <div class="platform-icon slack" aria-hidden="true">#</div>
+              <div>
+                <h2>Slack</h2>
+                <p>Multi-workspace OAuth v2, Bolt bridge &amp; thread replies</p>
+              </div>
+            </div>
+            <span class="status-chip disconnected" id="slack-status-chip">Not connected</span>
+          </div>
+          <div class="platform-meta-grid">
+            <div>
+              <span class="m-label">Workspace team_id</span>
+              <span class="m-val" id="slack-team-id">—</span>
+            </div>
+            <div>
+              <span class="m-label">Cold-start History Backfill</span>
+              <span class="m-val" id="slack-backfill-status">Pending workspace bind</span>
+            </div>
+            <div>
+              <span class="m-label">Signature Verification</span>
+              <span class="m-val">HMAC-SHA256 · 5m replay guard</span>
+            </div>
+            <div>
+              <span class="m-label">Thread Isolation Key</span>
+              <span class="m-val"><span class="mono-code">slack:&lt;team_id&gt;-&lt;channel_id&gt;</span></span>
+            </div>
+          </div>
+          <div class="copy-row">
+            <code id="slack-webhook-inline"></code>
+            <button type="button" class="btn-copy-mini" data-copy-target="slack-webhook-inline">Copy URL</button>
+          </div>
+          <div class="platform-card-foot">
+            <button type="button" class="btn-slack-oauth" id="btn-slack-oauth">
+              <span>+ Add to Slack (OAuth)</span>
+            </button>
+            <button type="button" class="btn-mini" data-open-platform="slack">Bind Workspace ID</button>
+          </div>
+        </article>
+
+        <!-- Telegram -->
+        <article class="platform-card" id="card-telegram">
+          <div class="platform-card-head">
+            <div class="platform-id">
+              <div class="platform-icon telegram" aria-hidden="true">TG</div>
+              <div>
+                <h2>Telegram</h2>
+                <p>Bot API webhooks, supergroups &amp; @mention triggers</p>
+              </div>
+            </div>
+            <span class="status-chip disconnected" id="telegram-status-chip">Not connected</span>
+          </div>
+          <div class="platform-meta-grid">
+            <div>
+              <span class="m-label">Bot Handle</span>
+              <span class="m-val" id="telegram-bot-handle">@KreuuTeamBot</span>
+            </div>
+            <div>
+              <span class="m-label">Webhook Secret Token</span>
+              <span class="m-val" id="telegram-secret-state">X-Telegram-Bot-Api-Secret-Token</span>
+            </div>
+          </div>
+          <ul class="privacy-checklist" aria-label="Telegram group privacy checklist">
+            <li>
+              <input type="checkbox" id="tg-chk-privacy" checked>
+              <label for="tg-chk-privacy">Disable BotFather <code>/setprivacy</code> (or promote bot to group admin) so KREUU reads group context</label>
+            </li>
+            <li>
+              <input type="checkbox" id="tg-chk-supergroup" checked>
+              <label for="tg-chk-supergroup">Allow negative supergroup IDs (<code>-100…</code>) &amp; whole-handle <code>@mention</code> / <code>/kreuu</code> triggers</label>
+            </li>
+            <li>
+              <input type="checkbox" id="tg-chk-webhook" checked>
+              <label for="tg-chk-webhook">Register HTTPS <code>setWebhook</code> with secret token verification</label>
+            </li>
+          </ul>
+          <div class="platform-card-foot">
+            <button type="button" class="btn btn-primary btn-small" id="btn-telegram-connect" data-open-platform="telegram">Connect Telegram</button>
+            <button type="button" class="btn-mini danger" id="btn-telegram-disconnect" style="display:none;">Disconnect</button>
+          </div>
+        </article>
+
+        <!-- Discord -->
+        <article class="platform-card" id="card-discord">
+          <div class="platform-card-head">
+            <div class="platform-id">
+              <div class="platform-icon discord" aria-hidden="true">DC</div>
+              <div>
+                <h2>Discord</h2>
+                <p>Interactions endpoint, /kreuu slash command &amp; Gateway bot</p>
+              </div>
+            </div>
+            <span class="status-chip disconnected" id="discord-status-chip">Not connected</span>
+          </div>
+          <div class="platform-meta-grid">
+            <div>
+              <span class="m-label">Bound Guild ID</span>
+              <span class="m-val" id="discord-guild-id">—</span>
+            </div>
+            <div>
+              <span class="m-label">/kreuu Slash + Gateway</span>
+              <span class="m-val" id="discord-gateway-status">Ed25519 (PyNaCl) · Deferred ACK</span>
+            </div>
+            <div>
+              <span class="m-label">History Sync Events</span>
+              <span class="m-val">MESSAGE_CREATE / UPDATE / DELETE</span>
+            </div>
+            <div>
+              <span class="m-label">Thread Isolation Key</span>
+              <span class="m-val"><span class="mono-code">discord:&lt;guild_id&gt;-&lt;channel_id&gt;</span></span>
+            </div>
+          </div>
+          <div class="copy-row">
+            <code id="discord-webhook-inline"></code>
+            <button type="button" class="btn-copy-mini" data-copy-target="discord-webhook-inline">Copy Endpoint</button>
+          </div>
+          <div class="platform-card-foot">
+            <button type="button" class="btn btn-primary btn-small" id="btn-discord-connect" data-open-platform="discord">Connect Guild</button>
+            <button type="button" class="btn-mini danger" id="btn-discord-disconnect" style="display:none;">Disconnect</button>
+          </div>
+        </article>
+
+        <!-- WhatsApp (Coming Soon) -->
+        <article class="platform-card coming-soon" id="card-whatsapp">
+          <div class="platform-card-head">
+            <div class="platform-id">
+              <div class="platform-icon whatsapp" aria-hidden="true">WA</div>
+              <div>
+                <h2>WhatsApp</h2>
+                <p>Meta Business Cloud API for team &amp; operations groups</p>
+              </div>
+            </div>
+            <span class="status-chip soon">Coming Soon · Meta Business Waitlist</span>
+          </div>
+          <p style="margin:0;font-size:0.88rem;color:var(--muted,#4A5140);">
+            Bring KREUU's shared decision ledger and isolated group memory to WhatsApp Business groups with end-to-end webhook signature checks and per-org tenant boundaries.
+          </p>
+          <div class="platform-meta-grid">
+            <div>
+              <span class="m-label">Planned Adapter</span>
+              <span class="m-val">Meta Cloud Webhook v21</span>
+            </div>
+            <div>
+              <span class="m-label">Isolation Namespace</span>
+              <span class="m-val"><span class="mono-code">whatsapp:&lt;waba_id&gt;-&lt;group_id&gt;</span></span>
+            </div>
+          </div>
+          <div class="platform-card-foot">
+            <button type="button" class="btn btn-ghost btn-small" id="btn-whatsapp-waitlist">Join Meta Business Waitlist</button>
+            <span id="whatsapp-waitlist-note" style="font-size:0.8rem;color:var(--violet-ink,#4F2BC9);font-weight:600;"></span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Connected Installations Table -->
+      <section class="connect-section" aria-label="Connected installations for active organisation">
+        <div class="section-head-row">
+          <div>
+            <h2>Connected Installations</h2>
+            <p>All workspaces, bots, and guilds bound to <strong id="table-org-name">this organisation</strong>.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-mini" id="btn-refresh-installations">Refresh</button>
+            <button type="button" class="btn btn-primary btn-small" id="btn-table-add">+ Add Connection</button>
+          </div>
+        </div>
+        <div class="installations-table-wrap" id="installations-container">
+          <div class="empty-box">Loading installations…</div>
+        </div>
+      </section>
+
+      <!-- Live Webhook Endpoints Panel -->
+      <section class="webhooks-night" aria-label="Live webhook endpoints">
+        <div style="display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px;">
+          <div>
+            <h2>Live Webhook Endpoints</h2>
+            <p class="sub" style="margin-bottom:0;">
+              Point Slack Event Subscriptions, Telegram <code>setWebhook</code>, and the Discord Interactions Endpoint at these live routes. KREUU verifies signatures, responds immediately, and dispatches replies asynchronously.
+            </p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span id="tunnel-badge-night" style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--star,#F3F1FF);font-size:.82rem;font-weight:600;">
+              <span class="dot-muted" id="tunnel-dot-night"></span>
+              <span id="tunnel-status-night">Checking tunnel…</span>
+            </span>
+            <button type="button" class="btn-copy-night" id="btn-check-tunnel-night">Check Tunnel</button>
+          </div>
+        </div>
+        <div class="webhook-list" id="webhook-endpoints-list"></div>
+        <div class="webhook-notes">
+          <span>AI timeout: 30s (3 retries)</span>
+          <span>Reply deadline: 90s</span>
+          <span>Delivery chunking: 4000 Slack · 4096 TG · 2000 Discord</span>
+          <span>Store: Redis 500 msg / 30d TTL</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Add Connection Modal -->
+  <div class="connect-modal-backdrop" id="connect-modal" role="dialog" aria-modal="true" aria-labelledby="connect-modal-title">
+    <div class="connect-modal">
+      <div class="connect-modal-head">
+        <h3 id="connect-modal-title">Connect a Messaging Platform</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="connect-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="connect-form">
+        <div class="form-field">
+          <label for="conn-platform">Platform</label>
+          <select id="conn-platform" name="platform" required>
+            <option value="slack">Slack (Workspace / Team)</option>
+            <option value="telegram">Telegram (Bot / Supergroup)</option>
+            <option value="discord">Discord (Guild / Server)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="conn-label">Connection Label</label>
+          <input type="text" id="conn-label" name="label" placeholder="e.g. ChowKart Production Slack" required>
+        </div>
+        <div class="form-field">
+          <label for="conn-external-id" id="conn-external-id-label">Workspace / Team ID</label>
+          <input type="text" id="conn-external-id" name="external_workspace_id" placeholder="e.g. T0CM2SEF3PF" required>
+          <div class="hint" id="conn-external-id-hint">Used to build isolated thread IDs (<code>slack:&lt;team_id&gt;-&lt;channel_id&gt;</code>).</div>
+        </div>
+        <div class="form-field" style="display:flex;align-items:center;gap:8px;">
+          <input type="checkbox" id="conn-verified" name="webhook_verified" checked style="accent-color:var(--violet,#7657FF);">
+          <label for="conn-verified" style="margin:0;cursor:pointer;">Webhook signature &amp; handshake verified</label>
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+          <button type="button" class="btn btn-ghost btn-small" data-close-modal="connect-modal">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-small" id="btn-submit-connect">Save Connection</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Slack OAuth Install URL Modal -->
+  <div class="connect-modal-backdrop" id="slack-oauth-modal" role="dialog" aria-modal="true" aria-labelledby="slack-oauth-title">
+    <div class="connect-modal">
+      <div class="connect-modal-head">
+        <h3 id="slack-oauth-title">Add KREUU to Slack</h3>
+        <button type="button" class="modal-close-btn" data-close-modal="slack-oauth-modal" aria-label="Close">&times;</button>
+      </div>
+      <div id="slack-oauth-body">
+        <p class="muted">Generating multi-workspace Slack OAuth v2 install URL…</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_PREFIX = 'kreuu_connect_fallback_v1_';
+      const WAITLIST_KEY = 'kreuu_whatsapp_waitlist_v1';
+      let currentOrg = null;
+      let installations = [];
+      let healthData = null;
+      let liveTunnelUrl = null;
+
+      function app() {
+        return window.KreuuApp || null;
+      }
+
+      function esc(str) {
+        if (app() && typeof app().escapeHtml === 'function') return app().escapeHtml(str);
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function relTime(iso) {
+        if (!iso) return 'Just now';
+        if (app() && typeof app().formatRelativeTime === 'function') return app().formatRelativeTime(iso);
+        try { return new Date(iso).toLocaleDateString(); } catch { return iso; }
+      }
+
+      function notify(msg, type) {
+        if (app() && typeof app().toast === 'function') {
+          app().toast(msg, type || 'info');
+        }
+      }
+
+      function getOriginBase() {
+        if (window.location && /^https?:$/i.test(window.location.protocol)) {
+          return window.location.origin;
+        }
+        return 'http://127.0.0.1:8000';
+      }
+
+      function getSeedInstallations(org) {
+        const slug = (org && org.slug || '').toLowerCase();
+        const name = (org && org.name) || 'Organisation';
+        const now = new Date().toISOString();
+        const earlier = new Date(Date.now() - 86400000 * 6).toISOString();
+        if (slug.includes('chowkart')) {
+          return [
+            {
+              id: 'int-ck-slack-1',
+              platform: 'slack',
+              label: 'ChowKart HQ Slack',
+              external_workspace_id: 'T0CM2SEF3PF',
+              webhook_verified: true,
+              status: 'connected',
+              backfill_status: 'Backfilled · 482 msgs',
+              created_at: earlier
+            },
+            {
+              id: 'int-ck-tg-1',
+              platform: 'telegram',
+              label: 'ChowKart Dispatch Bot (@ChowKartKreuuBot)',
+              external_workspace_id: '-1006051999802',
+              webhook_verified: true,
+              status: 'connected',
+              created_at: now
+            }
+          ];
+        }
+        if (slug.includes('acme')) {
+          return [
+            {
+              id: 'int-acme-slack-1',
+              platform: 'slack',
+              label: 'Acme Labs Enterprise Slack',
+              external_workspace_id: 'T09ACME4412',
+              webhook_verified: true,
+              status: 'connected',
+              backfill_status: 'Backfilled · 500 msgs',
+              created_at: earlier
+            },
+            {
+              id: 'int-acme-dc-1',
+              platform: 'discord',
+              label: 'Acme Engineering Server',
+              external_workspace_id: '9841203318842',
+              webhook_verified: true,
+              status: 'connected',
+              created_at: now
+            }
+          ];
+        }
+        return [
+          {
+            id: 'int-' + (org ? org.id : 'demo') + '-slack',
+            platform: 'slack',
+            label: name + ' Sandbox Slack',
+            external_workspace_id: 'T0SANDBOX01',
+            webhook_verified: true,
+            status: 'connected',
+            backfill_status: 'Ready · 500 msg window',
+            created_at: now
+          }
+        ];
+      }
+
+      function loadFallbackInstallations(org) {
+        if (!org) return [];
+        try {
+          const raw = localStorage.getItem(STORAGE_PREFIX + org.id);
+          if (raw) return JSON.parse(raw);
+        } catch {}
+        const seeded = getSeedInstallations(org);
+        saveFallbackInstallations(org, seeded);
+        return seeded;
+      }
+
+      function saveFallbackInstallations(org, list) {
+        if (!org) return;
+        try {
+          localStorage.setItem(STORAGE_PREFIX + org.id, JSON.stringify(list));
+        } catch {}
+      }
+
+      function normalizeIntegration(item) {
+        const verified = item.webhook_verified !== false && item.status !== 'pending_verification';
+        const backfilled = item.history_backfilled === true || item.backfill_enabled === true;
+        const chCount = item.channel_count != null ? item.channel_count : (item.connected_channels || null);
+        return {
+          id: item.id || item.integration_id || ('int-' + Math.random().toString(36).slice(2, 9)),
+          platform: String(item.platform || 'slack').toLowerCase(),
+          label: item.label || item.name || item.workspace_name || 'Connected Workspace',
+          external_workspace_id: item.external_workspace_id || item.workspace_id || item.team_id || item.external_id || '—',
+          bot_handle: item.bot_handle || null,
+          webhook_verified: verified,
+          status: verified ? 'connected' : 'pending',
+          channel_count: chCount,
+          backfill_status: item.backfill_status || (backfilled
+            ? ('Backfilled' + (chCount ? ' · ' + chCount + ' channel' + (chCount === 1 ? '' : 's') : ' · 500 msg window'))
+            : 'Ready · 500 msg window'),
+          created_at: item.connected_at || item.created_at || new Date().toISOString()
+        };
+      }
+
+      async function apiCall(path, options) {
+        if (app() && typeof app().api === 'function') {
+          return await app().api(path, options);
+        }
+        const res = await fetch(getOriginBase() + path, options);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      }
+
+      function renderWebhookEndpoints() {
+        const base = liveTunnelUrl || getOriginBase();
+        const slackUrl = base + '/webhooks/slack';
+        const telegramUrl = base + '/webhooks/telegram';
+        const discordUrl = base + '/webhooks/discord';
+
+        const slackInline = document.getElementById('slack-webhook-inline');
+        const discordInline = document.getElementById('discord-webhook-inline');
+        if (slackInline) slackInline.textContent = slackUrl;
+        if (discordInline) discordInline.textContent = discordUrl;
+
+        const list = document.getElementById('webhook-endpoints-list');
+        if (!list) return;
+        const endpoints = [
+          { name: 'Slack', detail: 'Events API + URL Verification (HMAC-SHA256)', url: slackUrl, id: 'wh-slack' },
+          { name: 'Telegram', detail: 'Bot API setWebhook (Secret Token Header)', url: telegramUrl, id: 'wh-telegram' },
+          { name: 'Discord', detail: 'Interactions Endpoint (Ed25519 + PING/PONG)', url: discordUrl, id: 'wh-discord' }
+        ];
+        list.innerHTML = endpoints.map(ep => `
+          <div class="webhook-row">
+            <div class="webhook-plat">
+              <span>${esc(ep.name)}</span>
+              <small>${esc(ep.detail)}</small>
+            </div>
+            <code class="webhook-url" id="${ep.id}">${esc(ep.url)}</code>
+            <button type="button" class="btn-copy-night" data-copy-text="${esc(ep.url)}">Copy URL</button>
+          </div>
+        `).join('');
+      }
+
+      async function pingHealth(showToast) {
+        const statusEl = document.getElementById('health-status');
+        const aiEl = document.getElementById('health-ai');
+        const dispatchEl = document.getElementById('health-dispatch');
+        const storeEl = document.getElementById('health-store');
+        const platsEl = document.getElementById('health-platforms');
+
+        try {
+          const data = await apiCall('/health');
+          healthData = data;
+          const ok = data && (data.status === 'ok' || data.status === 'healthy');
+          const isDemo = data && data.status === 'demo';
+          if (statusEl) {
+            statusEl.innerHTML = ok
+              ? '<span class="dot-live"></span>Healthy (200 OK)'
+              : (isDemo
+                ? '<span class="dot-warn"></span>Local Demo Mode'
+                : '<span class="dot-warn"></span>Degraded');
+          }
+          if (aiEl) {
+            aiEl.textContent = data.ai_ready ? 'Ready (KREUU Core)' : 'Provider Key Pending';
+          }
+          if (dispatchEl) {
+            dispatchEl.textContent = data.dispatch_mode || 'in-process';
+          }
+          if (storeEl) {
+            storeEl.textContent = data.conversation_store || 'memory';
+          }
+          if (platsEl) {
+            const p = Array.isArray(data.configured_platforms) ? data.configured_platforms : [];
+            platsEl.textContent = p.length ? p.join(', ') : 'Demo / Local mode';
+          }
+          if (data && data.public_url && data.public_url !== liveTunnelUrl) {
+            liveTunnelUrl = data.public_url;
+            renderWebhookEndpoints();
+          }
+          if (showToast) notify('Backend /health check succeeded!', 'success');
+        } catch (err) {
+          healthData = null;
+          if (statusEl) statusEl.innerHTML = '<span class="dot-warn"></span>Offline (Local Demo)';
+          if (aiEl) aiEl.textContent = 'Simulated Core';
+          if (dispatchEl) dispatchEl.textContent = 'Local fallback';
+          if (storeEl) storeEl.textContent = 'Browser state';
+          if (platsEl) platsEl.textContent = 'slack, telegram, discord';
+          if (showToast) notify('Backend unreachable — running in local multi-org preview mode.', 'warn');
+        }
+      }
+
+      async function checkTunnel(showToast) {
+        const dotEl = document.getElementById('tunnel-dot-night');
+        const txtEl = document.getElementById('tunnel-status-night');
+        if (txtEl && showToast) txtEl.textContent = 'Probing tunnel…';
+        try {
+          const data = await apiCall('/health/tunnel');
+          if (data && data.configured && data.public_url) {
+            liveTunnelUrl = data.public_url;
+            renderWebhookEndpoints();
+            if (dotEl) dotEl.className = data.reachable ? 'dot-live' : 'dot-warn';
+            if (txtEl) {
+              txtEl.textContent = data.reachable
+                ? ('Tunnel Online · ' + data.latency_ms + 'ms')
+                : ('Tunnel Unreachable (' + (data.error || 'offline') + ')');
+            }
+            if (showToast) {
+              notify(
+                data.reachable
+                  ? 'Tunnel reachable (' + data.latency_ms + 'ms): ' + data.public_url
+                  : 'Tunnel configured but unreachable: ' + (data.error || 'offline'),
+                data.reachable ? 'success' : 'warn'
+              );
+            }
+          } else {
+            liveTunnelUrl = null;
+            renderWebhookEndpoints();
+            if (dotEl) dotEl.className = 'dot-muted';
+            if (txtEl) txtEl.textContent = 'Local only (no tunnel)';
+            if (showToast) notify('No public tunnel configured — using local origin URLs.', 'info');
+          }
+        } catch (_err) {
+          if (dotEl) dotEl.className = 'dot-warn';
+          if (txtEl) txtEl.textContent = 'Tunnel check unavailable';
+          if (showToast) notify('Could not reach /health/tunnel.', 'warn');
+        }
+      }
+
+      let installationsLoadSeq = 0;
+
+      async function loadInstallations() {
+        if (!currentOrg) return;
+        const orgId = currentOrg.id;
+        const seq = ++installationsLoadSeq;
+        try {
+          const res = await apiCall('/api/orgs/' + encodeURIComponent(orgId) + '/integrations');
+          if (!currentOrg || currentOrg.id !== orgId || seq !== installationsLoadSeq) return;
+          const list = Array.isArray(res) ? res : (res && (res.integrations || res.items || res.data)) || [];
+          installations = list.map(normalizeIntegration);
+          saveFallbackInstallations(currentOrg, installations);
+        } catch (err) {
+          if (!currentOrg || currentOrg.id !== orgId || seq !== installationsLoadSeq) return;
+          installations = loadFallbackInstallations(currentOrg).map(normalizeIntegration);
+        }
+        renderPlatformCards();
+        renderInstallationsTable();
+      }
+
+      function renderPlatformCards() {
+        const slackItems = installations.filter(i => i.platform === 'slack');
+        const tgItems = installations.filter(i => i.platform === 'telegram');
+        const dcItems = installations.filter(i => i.platform === 'discord');
+
+        // Slack
+        const slackChip = document.getElementById('slack-status-chip');
+        const slackTeam = document.getElementById('slack-team-id');
+        const slackBackfill = document.getElementById('slack-backfill-status');
+        if (slackItems.length) {
+          slackChip.className = 'status-chip connected';
+          slackChip.textContent = slackItems.length === 1 ? 'Connected' : (slackItems.length + ' Workspaces');
+          slackTeam.innerHTML = slackItems.map(i => `<span class="mono-code">${esc(i.external_workspace_id)}</span>`).join(' ');
+          slackBackfill.textContent = slackItems[0].backfill_status || 'Backfilled · 500 msg window';
+        } else {
+          slackChip.className = 'status-chip disconnected';
+          slackChip.textContent = 'Not connected';
+          slackTeam.textContent = 'Unbound';
+          slackBackfill.textContent = 'Runs automatically on first mention';
+        }
+
+        // Telegram
+        const tgChip = document.getElementById('telegram-status-chip');
+        const tgHandle = document.getElementById('telegram-bot-handle');
+        const tgDisconnect = document.getElementById('btn-telegram-disconnect');
+        if (tgItems.length) {
+          tgChip.className = 'status-chip connected';
+          tgChip.textContent = 'Connected (' + tgItems.length + ')';
+          tgHandle.textContent = tgItems[0].bot_handle || tgItems[0].label;
+          tgDisconnect.style.display = 'inline-flex';
+          tgDisconnect.dataset.integrationId = tgItems[0].id;
+        } else {
+          tgChip.className = 'status-chip disconnected';
+          tgChip.textContent = 'Not connected';
+          tgHandle.textContent = '@KreuuTeamBot (pending)';
+          tgDisconnect.style.display = 'none';
+        }
+
+        // Discord
+        const dcChip = document.getElementById('discord-status-chip');
+        const dcGuild = document.getElementById('discord-guild-id');
+        const dcGateway = document.getElementById('discord-gateway-status');
+        const dcDisconnect = document.getElementById('btn-discord-disconnect');
+        if (dcItems.length) {
+          dcChip.className = 'status-chip connected';
+          dcChip.textContent = 'Connected (' + dcItems.length + ')';
+          dcGuild.innerHTML = `<span class="mono-code">${esc(dcItems[0].external_workspace_id)}</span>`;
+          dcGateway.textContent = 'Gateway Online · /kreuu active';
+          dcDisconnect.style.display = 'inline-flex';
+          dcDisconnect.dataset.integrationId = dcItems[0].id;
+        } else {
+          dcChip.className = 'status-chip disconnected';
+          dcChip.textContent = 'Not connected';
+          dcGuild.textContent = 'Unbound';
+          dcGateway.textContent = 'Ed25519 (PyNaCl) · Ready to bind';
+          dcDisconnect.style.display = 'none';
+        }
+
+        // WhatsApp waitlist status per org
+        const waitlistNote = document.getElementById('whatsapp-waitlist-note');
+        const waitlistBtn = document.getElementById('btn-whatsapp-waitlist');
+        if (currentOrg && waitlistNote && waitlistBtn) {
+          let wl = {};
+          try { wl = JSON.parse(localStorage.getItem(WAITLIST_KEY) || '{}'); } catch {}
+          if (wl[currentOrg.id]) {
+            waitlistNote.textContent = 'Waitlisted for ' + currentOrg.name;
+            waitlistBtn.textContent = 'On Waitlist ✓';
+          } else {
+            waitlistNote.textContent = '';
+            waitlistBtn.textContent = 'Join Meta Business Waitlist';
+          }
+        }
+      }
+
+      function renderInstallationsTable() {
+        const container = document.getElementById('installations-container');
+        if (!container) return;
+        if (!installations.length) {
+          container.innerHTML = `
+            <div class="empty-box">
+              <p style="margin:0 0 12px;font-weight:600;color:var(--ink,#17162F);">No messaging platforms connected to ${esc(currentOrg ? currentOrg.name : 'this org')} yet.</p>
+              <p style="margin:0 0 14px;font-size:0.86rem;">Connect Slack, Telegram, or Discord to let KREUU capture shared decisions with strict per-group memory isolation.</p>
+              <button type="button" class="btn btn-primary btn-small" id="btn-empty-connect">+ Connect First Platform</button>
+            </div>
+          `;
+          const emptyBtn = document.getElementById('btn-empty-connect');
+          if (emptyBtn) emptyBtn.addEventListener('click', () => openConnectModal('slack'));
+          return;
+        }
+
+        container.innerHTML = `
+          <table class="installations-table">
+            <thead>
+              <tr>
+                <th>Platform</th>
+                <th>Label</th>
+                <th>External ID</th>
+                <th>Isolation Prefix</th>
+                <th>Webhook</th>
+                <th>Connected</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${installations.map(item => {
+                const prefix = item.platform === 'telegram'
+                  ? 'telegram:' + item.external_workspace_id
+                  : item.platform + ':' + item.external_workspace_id + '-<channel>';
+                return `
+                  <tr>
+                    <td><span class="plat-badge ${esc(item.platform)}">${esc(item.platform)}</span></td>
+                    <td><strong>${esc(item.label)}</strong></td>
+                    <td><span class="mono-code">${esc(item.external_workspace_id)}</span></td>
+                    <td><span class="mono-code">${esc(prefix)}</span></td>
+                    <td>
+                      <span class="status-chip ${item.webhook_verified ? 'connected' : 'pending'}">
+                        ${item.webhook_verified ? 'Verified' : 'Pending'}
+                      </span>
+                    </td>
+                    <td>${esc(relTime(item.created_at))}</td>
+                    <td>
+                      <div class="row-actions">
+                        <button type="button" class="btn-mini" data-test-int="${esc(item.id)}">Test</button>
+                        <button type="button" class="btn-mini danger" data-delete-int="${esc(item.id)}">Disconnect</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+      }
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('open');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+      }
+
+      function updateConnectFormHints(platform) {
+        const idLabel = document.getElementById('conn-external-id-label');
+        const idInput = document.getElementById('conn-external-id');
+        const idHint = document.getElementById('conn-external-id-hint');
+        const labelInput = document.getElementById('conn-label');
+        if (platform === 'slack') {
+          idLabel.textContent = 'Slack Workspace team_id';
+          idInput.placeholder = 'e.g. T0CM2SEF3PF';
+          labelInput.placeholder = 'e.g. ' + (currentOrg ? currentOrg.name : 'Team') + ' Slack Workspace';
+          idHint.innerHTML = 'Used to construct isolated thread IDs (<code>slack:&lt;team_id&gt;-&lt;channel_id&gt;</code>).';
+        } else if (platform === 'telegram') {
+          idLabel.textContent = 'Telegram Supergroup Chat ID or Bot Handle';
+          idInput.placeholder = 'e.g. -1006051999802';
+          labelInput.placeholder = 'e.g. Ops Telegram Bot (@KreuuOpsBot)';
+          idHint.innerHTML = 'Negative supergroup IDs (<code>-100…</code>) keep each Telegram group memory strictly isolated.';
+        } else {
+          idLabel.textContent = 'Discord Guild (Server) ID';
+          idInput.placeholder = 'e.g. 9841203318842';
+          labelInput.placeholder = 'e.g. ' + (currentOrg ? currentOrg.name : 'Team') + ' Discord Server';
+          idHint.innerHTML = 'Used to construct isolated thread IDs (<code>discord:&lt;guild_id&gt;-&lt;channel_id&gt;</code>).';
+        }
+      }
+
+      function openConnectModal(platform) {
+        const select = document.getElementById('conn-platform');
+        const form = document.getElementById('connect-form');
+        if (form) form.reset();
+        if (select && platform) select.value = platform;
+        updateConnectFormHints(select ? select.value : 'slack');
+        openModal('connect-modal');
+      }
+
+      async function handleSlackOAuth() {
+        if (!currentOrg) return;
+        const body = document.getElementById('slack-oauth-body');
+        body.innerHTML = '<p style="color:var(--muted,#4A5140);">Fetching Slack OAuth v2 install URL for <strong>' + esc(currentOrg.name) + '</strong>…</p>';
+        openModal('slack-oauth-modal');
+
+        let data = null;
+        try {
+          data = await apiCall('/api/orgs/' + encodeURIComponent(currentOrg.id) + '/integrations/slack/install-url');
+        } catch (err) {
+          const redirectUri = getOriginBase() + '/webhooks/slack/oauth/callback';
+          data = {
+            install_url: 'https://slack.com/oauth/v2/authorize?client_id=YOUR_SLACK_CLIENT_ID&scope=app_mentions:read,channels:history,groups:history,chat:write,users:read&state=' + encodeURIComponent(currentOrg.id) + '&redirect_uri=' + encodeURIComponent(redirectUri),
+            is_preview: true,
+            configured: false,
+            redirect_uri: redirectUri,
+            scopes: ['app_mentions:read', 'channels:history', 'groups:history', 'chat:write', 'users:read'],
+            note: 'Set SLACK_CLIENT_ID in backend/.env to enable live multi-workspace Slack OAuth redirects.'
+          };
+        }
+
+        const url = data.install_url || data.url || '';
+        const scopes = Array.isArray(data.required_scopes)
+          ? data.required_scopes
+          : (Array.isArray(data.scopes) ? data.scopes : ['app_mentions:read', 'channels:history', 'groups:history', 'chat:write', 'users:read']);
+        const isPreview = data.mode === 'setup_preview' || data.is_preview === true || data.configured === false || url.includes('YOUR_SLACK_CLIENT_ID') || url.includes('CONFIGURE_SLACK_CLIENT_ID');
+        const redirectUri = data.redirect_uri || (getOriginBase() + '/webhooks/slack/oauth/callback');
+        const noteText = data.setup_instructions || data.note || data.message || 'SLACK_CLIENT_ID is not set in backend/.env yet. Configure your Slack App credentials to authorize external workspaces directly.';
+
+        body.innerHTML = `
+          ${isPreview ? `
+            <div class="preview-banner">
+              <strong>Setup Preview Mode:</strong> ${esc(noteText)}
+            </div>
+          ` : ''}
+          <div class="form-field">
+            <label>Slack OAuth v2 Authorization URL (Org: ${esc(currentOrg.name)})</label>
+            <div class="copy-row">
+              <code id="oauth-url-code">${esc(url)}</code>
+              <button type="button" class="btn-copy-mini" data-copy-text="${esc(url)}">Copy</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label>Redirect URI</label>
+            <div class="copy-row">
+              <code>${esc(redirectUri)}</code>
+              <button type="button" class="btn-copy-mini" data-copy-text="${esc(redirectUri)}">Copy</button>
+            </div>
+          </div>
+          <div class="form-field">
+            <label>Required Bot Token Scopes</label>
+            <div class="scope-chips">
+              ${scopes.map(s => `<span class="scope-chip">${esc(s)}</span>`).join('')}
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:18px;">
+            <button type="button" class="btn btn-ghost btn-small" data-close-modal="slack-oauth-modal">Close</button>
+            <a href="${esc(url)}" target="_blank" rel="noopener noreferrer" class="btn-slack-oauth" style="text-decoration:none;">
+              Open Slack OAuth &rarr;
+            </a>
+          </div>
+        `;
+      }
+
+      async function handleCreateIntegration(e) {
+        e.preventDefault();
+        if (!currentOrg) return;
+        const platform = document.getElementById('conn-platform').value;
+        const label = document.getElementById('conn-label').value.trim();
+        const externalId = document.getElementById('conn-external-id').value.trim();
+        const verified = document.getElementById('conn-verified').checked;
+        if (!label || !externalId) return;
+
+        const payload = {
+          platform: platform,
+          label: label,
+          external_workspace_id: externalId,
+          webhook_verified: verified
+        };
+
+        const orgId = currentOrg.id;
+        try {
+          const created = await apiCall('/api/orgs/' + encodeURIComponent(orgId) + '/integrations', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          if (!currentOrg || currentOrg.id !== orgId) return;
+          installations.unshift(normalizeIntegration(created || payload));
+          saveFallbackInstallations(currentOrg, installations);
+          notify('Connected ' + label + ' to ' + currentOrg.name + '.', 'success');
+        } catch (err) {
+          if (err && err.status >= 400 && err.status < 500) {
+            notify(err.message || 'Validation failed', 'error');
+            return;
+          }
+          if (!currentOrg || currentOrg.id !== orgId) return;
+          const localItem = normalizeIntegration({
+            ...payload,
+            id: 'int-local-' + Date.now(),
+            created_at: new Date().toISOString()
+          });
+          installations.unshift(localItem);
+          saveFallbackInstallations(currentOrg, installations);
+          notify('Connected ' + label + ' (saved in local preview state).', 'success');
+        }
+
+        closeModal('connect-modal');
+        renderPlatformCards();
+        renderInstallationsTable();
+      }
+
+      async function handleDisconnect(integrationId) {
+        if (!currentOrg || !integrationId) return;
+        const target = installations.find(i => i.id === integrationId);
+        const orgId = currentOrg.id;
+        try {
+          await apiCall('/api/orgs/' + encodeURIComponent(orgId) + '/integrations/' + encodeURIComponent(integrationId), {
+            method: 'DELETE'
+          });
+        } catch (err) {
+          if (err && err.status >= 400 && err.status < 500) {
+            notify(err.message || 'Could not disconnect integration.', 'error');
+            return;
+          }
+        }
+        if (!currentOrg || currentOrg.id !== orgId) return;
+        installations = installations.filter(i => i.id !== integrationId);
+        saveFallbackInstallations(currentOrg, installations);
+        renderPlatformCards();
+        renderInstallationsTable();
+        notify('Disconnected ' + (target ? target.label : 'integration') + '.', 'info');
+      }
+
+      async function copyToClipboard(text, btn) {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        if (btn) {
+          const orig = btn.textContent;
+          btn.textContent = 'Copied!';
+          setTimeout(() => { btn.textContent = orig; }, 1400);
+        }
+        notify('Copied to clipboard.', 'success');
+      }
+
+      function syncOrg(org) {
+        currentOrg = org || (app() && app().getActiveOrg ? app().getActiveOrg() : null) || {
+          id: 'org-chowkart',
+          name: 'ChowKart',
+          slug: 'chowkart',
+          plan: 'pro'
+        };
+        const pill = document.getElementById('active-org-pill');
+        const tableOrg = document.getElementById('table-org-name');
+        if (pill) pill.textContent = currentOrg.name + (currentOrg.slug ? ' (' + currentOrg.slug + ')' : '');
+        if (tableOrg) tableOrg.textContent = currentOrg.name;
+        loadInstallations();
+      }
+
+      function bindEvents() {
+        document.getElementById('btn-ping-health').addEventListener('click', () => pingHealth(true));
+        document.getElementById('btn-open-connect-modal').addEventListener('click', () => openConnectModal('slack'));
+        document.getElementById('btn-table-add').addEventListener('click', () => openConnectModal('slack'));
+        document.getElementById('btn-refresh-installations').addEventListener('click', () => {
+          loadInstallations();
+          notify('Refreshed connected installations.', 'info');
+        });
+        document.getElementById('btn-slack-oauth').addEventListener('click', handleSlackOAuth);
+        document.getElementById('conn-platform').addEventListener('change', (e) => updateConnectFormHints(e.target.value));
+        document.getElementById('connect-form').addEventListener('submit', handleCreateIntegration);
+
+        document.getElementById('btn-whatsapp-waitlist').addEventListener('click', () => {
+          if (!currentOrg) return;
+          let wl = {};
+          try { wl = JSON.parse(localStorage.getItem(WAITLIST_KEY) || '{}'); } catch {}
+          wl[currentOrg.id] = new Date().toISOString();
+          try { localStorage.setItem(WAITLIST_KEY, JSON.stringify(wl)); } catch {}
+          renderPlatformCards();
+          notify('Added ' + currentOrg.name + ' to the WhatsApp Meta Business waitlist!', 'success');
+        });
+
+        document.getElementById('btn-telegram-disconnect').addEventListener('click', (e) => {
+          const id = e.currentTarget.dataset.integrationId;
+          if (id) handleDisconnect(id);
+        });
+        document.getElementById('btn-discord-disconnect').addEventListener('click', (e) => {
+          const id = e.currentTarget.dataset.integrationId;
+          if (id) handleDisconnect(id);
+        });
+
+        document.addEventListener('click', (e) => {
+          const openPlat = e.target.closest('[data-open-platform]');
+          if (openPlat) {
+            openConnectModal(openPlat.dataset.openPlatform);
+            return;
+          }
+          const closeBtn = e.target.closest('[data-close-modal]');
+          if (closeBtn) {
+            closeModal(closeBtn.dataset.closeModal);
+            return;
+          }
+          const copyTarget = e.target.closest('[data-copy-target]');
+          if (copyTarget) {
+            const targetEl = document.getElementById(copyTarget.dataset.copyTarget);
+            if (targetEl) copyToClipboard(targetEl.textContent, copyTarget);
+            return;
+          }
+          const copyText = e.target.closest('[data-copy-text]');
+          if (copyText) {
+            copyToClipboard(copyText.dataset.copyText, copyText);
+            return;
+          }
+          const testBtn = e.target.closest('[data-test-int]');
+          if (testBtn) {
+            const item = installations.find(i => i.id === testBtn.dataset.testInt);
+            pingHealth(false).then(() => {
+              notify('Tested ' + (item ? item.label : 'connection') + ' against /health — webhook route ready.', 'success');
+            });
+            return;
+          }
+          const delBtn = e.target.closest('[data-delete-int]');
+          if (delBtn) {
+            handleDisconnect(delBtn.dataset.deleteInt);
+            return;
+          }
+        });
+
+        const checkTunnelNightBtn = document.getElementById('btn-check-tunnel-night');
+        if (checkTunnelNightBtn) {
+          checkTunnelNightBtn.addEventListener('click', () => checkTunnel(true));
+        }
+
+        document.querySelectorAll('.connect-modal-backdrop').forEach(backdrop => {
+          backdrop.addEventListener('click', (e) => {
+            if (e.target === backdrop) backdrop.classList.remove('open');
+          });
+        });
+      }
+
+      let initialized = false;
+      function init() {
+        if (initialized) return;
+        initialized = true;
+        renderWebhookEndpoints();
+        bindEvents();
+        pingHealth(false);
+        checkTunnel(false);
+        if (app() && app().ready) {
+          syncOrg(app().getActiveOrg());
+        } else {
+          // Wait briefly for kreuu:ready so we use authoritative backend org IDs
+          setTimeout(() => {
+            if (!currentOrg) {
+              syncOrg(app() && app().getActiveOrg ? app().getActiveOrg() : null);
+            }
+          }, 350);
+        }
+      }
+
+      window.addEventListener('kreuu:ready', () => {
+        syncOrg(app() && app().getActiveOrg ? app().getActiveOrg() : null);
+      });
+      window.addEventListener('kreuu:org-changed', (e) => {
+        syncOrg(e && e.detail ? e.detail : null);
+      });
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

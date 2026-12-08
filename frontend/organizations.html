@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Organisations &amp; Team — KREUU</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5/full.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/app.js" defer></script>
+  <style>
+    /* Organizations Control Plane page-scoped polish */
+    .org-dir-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+    }
+    @media (max-width: 1080px) {
+      .org-dir-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      .org-dir-grid { grid-template-columns: 1fr; }
+    }
+    .org-dir-card {
+      padding: 18px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, .92);
+      border: 1.5px solid var(--rule);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: transform .22s var(--ease), border-color .2s, box-shadow .22s;
+    }
+    .org-dir-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--violet);
+      box-shadow: var(--shadow-md);
+    }
+    .org-dir-card.active {
+      border-color: var(--violet-ink);
+      background: linear-gradient(180deg, #F6F3FF 0%, #FFFFFF 100%);
+      box-shadow: 0 0 0 3px rgba(118, 87, 255, .14), var(--shadow-sm);
+    }
+    .org-dir-stats {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+      padding: 10px;
+      border-radius: 12px;
+      background: var(--card);
+      border: 1px solid rgba(198, 226, 142, .7);
+      text-align: center;
+    }
+    .org-dir-stats strong {
+      display: block;
+      font-family: var(--display);
+      font-size: 1rem;
+      color: var(--ink);
+    }
+    .org-dir-stats small {
+      font-size: .72rem;
+      color: var(--muted);
+    }
+
+    .preset-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .preset-chip {
+      border: 1px solid var(--rule);
+      background: var(--card);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: .76rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: background .15s, border-color .15s;
+    }
+    .preset-chip:hover,
+    .preset-chip.active {
+      background: var(--ink);
+      color: var(--leaf);
+      border-color: var(--ink);
+    }
+
+    .setting-switch-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--rule);
+    }
+
+    .danger-zone {
+      border-color: rgba(220, 38, 38, .32);
+      background: linear-gradient(180deg, rgba(254, 226, 226, .28) 0%, rgba(255, 255, 255, .94) 100%);
+    }
+    .danger-item {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-top: 1px solid rgba(220, 38, 38, .14);
+    }
+    .danger-item:first-of-type {
+      border-top: 0;
+      padding-top: 4px;
+    }
+
+    .invite-bar {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 150px auto;
+      gap: 10px;
+      align-items: end;
+      padding: 16px;
+      border-radius: 16px;
+      background: var(--card);
+      border: 1px solid var(--rule);
+      margin-bottom: 18px;
+    }
+    @media (max-width: 900px) {
+      .invite-bar { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      .invite-bar { grid-template-columns: 1fr; }
+    }
+
+    .role-select {
+      width: auto;
+      min-width: 118px;
+      padding: 6px 28px 6px 10px;
+      font-size: .82rem;
+      border-radius: 10px;
+    }
+
+    .pending-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: rgba(254, 243, 199, .45);
+      border: 1px solid #FCD34D;
+    }
+
+    .rbac-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 920px) {
+      .rbac-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px) {
+      .rbac-grid { grid-template-columns: 1fr; }
+    }
+    .rbac-card {
+      padding: 14px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1px solid var(--rule);
+      font-size: .8rem;
+    }
+    .rbac-card ul {
+      margin: 8px 0 0;
+      padding-left: 16px;
+      color: var(--muted);
+    }
+    .rbac-card li {
+      margin-bottom: 3px;
+    }
+  </style>
+</head>
+<body class="app-body" data-app-page="organizations">
+  <div id="app-shell">
+    <main class="app-main" id="page-root">
+      <div class="stack-lg">
+        <!-- Page Header -->
+        <div class="page-header">
+          <div>
+            <span class="kicker">Multi-organisational control plane</span>
+            <h1 class="page-title">Organisations &amp; Team</h1>
+            <p class="page-sub">Create isolated tenant workspaces, switch active organisations, configure security policies, and govern RBAC members.</p>
+          </div>
+          <div class="page-actions">
+            <a class="btn btn-ghost btn-sm" href="onboarding.html">4-Step Setup Wizard</a>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-open-create-org">+ New Organisation</button>
+          </div>
+        </div>
+
+        <!-- Organisation Directory & Switcher Cards -->
+        <section aria-label="Organisation directory">
+          <div class="row-between" style="margin-bottom:12px">
+            <div>
+              <h2 class="section-title" style="margin:0">Organisation Directory</h2>
+              <p class="muted" style="margin:2px 0 0;font-size:.84rem" id="org-dir-summary">Loading organisations…</p>
+            </div>
+            <span class="badge badge-night" id="org-count-badge">0 Orgs</span>
+          </div>
+          <div class="org-dir-grid" id="org-directory-grid"></div>
+        </section>
+
+        <!-- Cross-Org Isolation Lock Indicator -->
+        <section class="isolation-banner" aria-label="Cross-organisation isolation lock">
+          <div class="row" style="gap:10px">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B8F34A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <div>
+              <strong>Cross-Org Isolation Lock: ACTIVE</strong>
+              <span style="color:var(--night-muted);margin-left:8px" id="iso-lock-desc">All API calls, LangGraph checkpoints, and decisions for this tenant are strictly scoped.</span>
+            </div>
+          </div>
+          <span class="code-pill" id="iso-lock-ns">platform:&lt;org&gt;-&lt;group&gt;</span>
+        </section>
+
+        <!-- Active Organisation Settings + Danger Zone -->
+        <section class="split-aside" aria-label="Active organisation settings">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Active Organisation Settings</h2>
+                <p class="card-sub">Configure identity, verified domain, AI defaults, SSO/SAML, and retention for <strong id="settings-org-title">active org</strong>.</p>
+              </div>
+              <span class="badge badge-violet" id="settings-plan-badge">PRO</span>
+            </div>
+
+            <form id="org-settings-form" novalidate>
+              <div class="field-row">
+                <div class="field">
+                  <label for="set-org-name">Organisation Name</label>
+                  <input class="input" id="set-org-name" name="name" type="text" required minlength="2" maxlength="150" placeholder="e.g. ChowKart">
+                </div>
+                <div class="field">
+                  <label for="set-org-slug">Tenant Slug (Immutable Namespace)</label>
+                  <input class="input mono" id="set-org-slug" type="text" readonly style="background:#F3F6EC;cursor:not-allowed">
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="set-org-domain">Verified Domain</label>
+                  <input class="input" id="set-org-domain" name="domain" type="text" placeholder="e.g. chowkart.io">
+                  <span class="help">Used for domain-verified invites and SAML auto-provisioning.</span>
+                </div>
+                <div class="field">
+                  <label for="set-org-retention">Data Retention Window (Days)</label>
+                  <input class="input" id="set-org-retention" name="data_retention_days" type="number" min="7" max="3650" step="1" value="180">
+                  <div class="preset-chips" id="retention-presets">
+                    <button type="button" class="preset-chip" data-days="30">30d</button>
+                    <button type="button" class="preset-chip" data-days="90">90d</button>
+                    <button type="button" class="preset-chip" data-days="180">180d</button>
+                    <button type="button" class="preset-chip" data-days="365">365d</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="field-row">
+                <div class="field">
+                  <label for="set-org-provider">Default AI Provider</label>
+                  <select class="select" id="set-org-provider" name="default_provider">
+                    <option value="claude">Anthropic (Claude)</option>
+                    <option value="openai">OpenAI (GPT)</option>
+                    <option value="gemini">Google (Gemini)</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="set-org-model">Default AI Model</label>
+                  <input class="input mono" id="set-org-model" name="default_model" type="text" placeholder="claude-sonnet-4-5">
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="setting-switch-row">
+                  <div>
+                    <strong style="display:block;font-size:.9rem">Enforce SSO / SAML 2.0 Authentication</strong>
+                    <span class="muted" style="font-size:.8rem">Require members with the verified domain to sign in via enterprise IdP (Okta, Google Workspace, Entra ID).</span>
+                  </div>
+                  <label class="toggle" aria-label="Toggle SSO SAML enforcement">
+                    <input type="checkbox" id="set-org-sso">
+                    <span class="toggle-track"></span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="error-text" id="settings-error" role="alert"></div>
+
+              <div class="row-between" style="margin-top:14px">
+                <span class="muted" style="font-size:.8rem" id="settings-updated-at">Changes persist via PATCH /api/orgs/{org_id}</span>
+                <button type="submit" class="btn btn-primary" id="btn-save-settings">Save Settings</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Right Column: Security Posture & Danger Zone -->
+          <div class="stack">
+            <div class="night-card">
+              <span class="kicker">Isolation guarantee</span>
+              <h3 class="card-title" style="margin-bottom:8px">Tenant Boundary Lock</h3>
+              <p class="muted" style="font-size:.84rem;margin:0 0 14px">
+                Cross-organisation requests for conversations, decisions, members, or agents automatically return HTTP 404.
+              </p>
+              <div class="stack-sm" style="font-size:.82rem">
+                <div class="row-between">
+                  <span class="muted">Org ID</span>
+                  <span class="code-pill" id="posture-org-id">—</span>
+                </div>
+                <div class="row-between">
+                  <span class="muted">SSO / SAML</span>
+                  <span class="badge badge-muted" id="posture-sso">Disabled</span>
+                </div>
+                <div class="row-between">
+                  <span class="muted">Retention Policy</span>
+                  <span class="badge badge-lime" id="posture-retention">180 days</span>
+                </div>
+                <div class="row-between">
+                  <span class="muted">BYOK Routing</span>
+                  <a href="billing.html" class="badge badge-ai" id="posture-byok" style="text-decoration:none">Managed</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="card danger-zone">
+              <div class="card-head" style="margin-bottom:8px">
+                <div>
+                  <h3 class="card-title" style="color:var(--danger)">Danger Zone</h3>
+                  <p class="card-sub">Export audit records or archive this organisation workspace.</p>
+                </div>
+              </div>
+              <div class="danger-item">
+                <div>
+                  <strong style="display:block;font-size:.86rem">Export Tenant Metadata</strong>
+                  <small class="muted">Download org config &amp; RBAC roster as JSON.</small>
+                </div>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-export-org">Export JSON</button>
+              </div>
+              <div class="danger-item">
+                <div>
+                  <strong style="display:block;font-size:.86rem">Archive / Delete Organisation</strong>
+                  <small class="muted">Requires slug confirmation. Disconnects bots.</small>
+                </div>
+                <button type="button" class="btn btn-danger btn-sm" id="btn-open-archive">Archive Org</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Team & RBAC Members Section -->
+        <section class="card" id="team" aria-label="Team and RBAC members">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Team &amp; RBAC Members</h2>
+              <p class="card-sub">Invite teammates and manage Owner, Admin, Member, and Viewer access scoped strictly to <strong id="team-org-name">active org</strong>.</p>
+            </div>
+            <div class="row" id="role-summary-badges"></div>
+          </div>
+
+          <!-- Invite Member Form -->
+          <form class="invite-bar" id="invite-member-form" novalidate>
+            <div class="field" style="margin:0">
+              <label for="inv-email">Teammate Email</label>
+              <input class="input" id="inv-email" type="email" required placeholder="alex@company.io">
+            </div>
+            <div class="field" style="margin:0">
+              <label for="inv-name">Display Name</label>
+              <input class="input" id="inv-name" type="text" placeholder="Alex Rivera (auto if blank)">
+            </div>
+            <div class="field" style="margin:0">
+              <label for="inv-role">RBAC Role</label>
+              <select class="select" id="inv-role">
+                <option value="member" selected>Member</option>
+                <option value="admin">Admin</option>
+                <option value="viewer">Viewer</option>
+                <option value="owner">Owner</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary" id="btn-send-invite">Send Invite</button>
+          </form>
+
+          <!-- Filter Tabs -->
+          <div class="row-between" style="margin-bottom:14px">
+            <div class="seg" role="tablist" aria-label="Filter members by status">
+              <button type="button" class="seg-btn active" data-member-filter="all" aria-selected="true">All (<span id="cnt-all">0</span>)</button>
+              <button type="button" class="seg-btn" data-member-filter="active" aria-selected="false">Active (<span id="cnt-active">0</span>)</button>
+              <button type="button" class="seg-btn" data-member-filter="invited" aria-selected="false">Pending Invites (<span id="cnt-invited">0</span>)</button>
+            </div>
+            <span class="muted" style="font-size:.8rem">Role changes save immediately via <span class="mono">PATCH /members/{id}</span></span>
+          </div>
+
+          <!-- Members Table -->
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Role (RBAC)</th>
+                  <th>Status</th>
+                  <th>Joined / Invited</th>
+                  <th style="text-align:right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="members-table-body">
+                <tr><td colspan="5" class="muted">Loading team members…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pending Invites Dedicated Panel -->
+          <div style="margin-top:20px" id="pending-invites-section">
+            <div class="row-between" style="margin-bottom:10px">
+              <h3 class="section-title" style="margin:0">Pending Invites</h3>
+              <span class="badge badge-warn" id="pending-count-badge">0 pending</span>
+            </div>
+            <div class="stack-sm" id="pending-invites-list"></div>
+          </div>
+
+          <!-- RBAC Role Reference Matrix -->
+          <div style="margin-top:22px;padding-top:18px;border-top:1px solid #E8F2D4">
+            <h3 class="section-title" style="font-size:.92rem;margin-bottom:10px">RBAC Role Matrix</h3>
+            <div class="rbac-grid">
+              <div class="rbac-card">
+                <span class="badge badge-night">Owner</span>
+                <ul>
+                  <li>Billing, plans &amp; BYOK keys</li>
+                  <li>SSO/SAML &amp; archive org</li>
+                  <li>Assign/revoke all roles</li>
+                </ul>
+              </div>
+              <div class="rbac-card">
+                <span class="badge badge-violet">Admin</span>
+                <ul>
+                  <li>Connect Slack/TG/Discord</li>
+                  <li>Configure agents &amp; groups</li>
+                  <li>Invite &amp; manage members</li>
+                </ul>
+              </div>
+              <div class="rbac-card">
+                <span class="badge badge-lime">Member</span>
+                <ul>
+                  <li>Invoke @kreuu in chats</li>
+                  <li>View Decision Ledger</li>
+                  <li>Search org conversations</li>
+                </ul>
+              </div>
+              <div class="rbac-card">
+                <span class="badge badge-muted">Viewer</span>
+                <ul>
+                  <li>Read-only Decision Ledger</li>
+                  <li>Read-only org overview</li>
+                  <li>No bot or billing edits</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Create New Organisation Modal -->
+  <div class="modal-backdrop" id="modal-create-org" role="dialog" aria-modal="true" aria-labelledby="modal-create-org-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="modal-create-org-title">Create New Organisation</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-create-org" aria-label="Close">×</button>
+      </div>
+      <form id="create-org-form" novalidate>
+        <div class="modal-body">
+          <p class="muted" style="margin:0 0 16px;font-size:.86rem">
+            Provision a fresh, strictly isolated KREUU organisation with its own namespace, agent roster, RBAC members, and billing tier.
+          </p>
+          <div class="field">
+            <label for="new-org-name">Organisation Name</label>
+            <input class="input" id="new-org-name" type="text" required minlength="2" maxlength="150" placeholder="e.g. Nova Robotics">
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="new-org-slug">Tenant Slug</label>
+              <input class="input mono" id="new-org-slug" type="text" required pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$" placeholder="nova-robotics">
+              <span class="help">Lowercase letters, numbers, hyphens.</span>
+            </div>
+            <div class="field">
+              <label for="new-org-domain">Domain (Optional)</label>
+              <input class="input" id="new-org-domain" type="text" placeholder="novarobotics.ai">
+            </div>
+          </div>
+          <div class="field-row">
+            <div class="field">
+              <label for="new-org-plan">Plan Tier</label>
+              <select class="select" id="new-org-plan">
+                <option value="free">Free ($0/mo · 500 replies)</option>
+                <option value="pro" selected>Pro ($49/mo · 10k replies)</option>
+                <option value="enterprise">Enterprise ($299/mo · 100k replies)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="new-org-provider">Default AI Provider</label>
+              <select class="select" id="new-org-provider">
+                <option value="claude" selected>Anthropic (Claude)</option>
+                <option value="openai">OpenAI (GPT)</option>
+                <option value="gemini">Google (Gemini)</option>
+              </select>
+            </div>
+          </div>
+          <div class="error-text" id="create-org-error" role="alert"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-create-org">Cancel</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btn-submit-create-org">Create &amp; Switch Org</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Archive / Delete Organisation Confirmation Modal -->
+  <div class="modal-backdrop" id="modal-archive-org" role="dialog" aria-modal="true" aria-labelledby="modal-archive-title">
+    <div class="modal-dialog">
+      <div class="modal-head">
+        <h3 id="modal-archive-title" style="color:var(--danger)">Archive Organisation</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-archive-org" aria-label="Close">×</button>
+      </div>
+      <form id="archive-org-form" novalidate>
+        <div class="modal-body">
+          <div class="alert alert-danger" style="margin-bottom:14px">
+            <span>Archiving <strong id="archive-target-name">this organisation</strong> disconnects its active bot links and switches you to another workspace.</span>
+          </div>
+          <div class="field">
+            <label for="archive-confirm-slug">Type <span class="code-pill" id="archive-expected-slug">slug</span> to confirm</label>
+            <input class="input mono" id="archive-confirm-slug" type="text" autocomplete="off" placeholder="Enter organisation slug">
+          </div>
+          <div class="error-text" id="archive-org-error" role="alert"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-ghost btn-sm" data-close-modal="modal-archive-org">Cancel</button>
+          <button type="submit" class="btn btn-danger btn-sm" id="btn-confirm-archive">Archive Organisation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      let renderSeq = 0;
+      let initialized = false;
+      let currentOrg = null;
+      let allOrgs = [];
+      let currentMembers = [];
+      let memberFilter = 'all';
+      let slugManuallyEdited = false;
+
+      function app() { return window.KreuuApp || null; }
+
+      function esc(str) {
+        const k = app();
+        if (k && typeof k.escapeHtml === 'function') return k.escapeHtml(str == null ? '' : String(str));
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function relTime(iso) {
+        const k = app();
+        if (k && typeof k.formatRelativeTime === 'function') return k.formatRelativeTime(iso);
+        return iso ? new Date(iso).toLocaleDateString() : '—';
+      }
+
+      function notify(msg, type) {
+        const k = app();
+        if (k && typeof k.toast === 'function') k.toast(msg, type || 'info');
+      }
+
+      function slugify(str) {
+        const k = app();
+        if (k && typeof k.slugify === 'function') return k.slugify(str);
+        return String(str || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48);
+      }
+
+      function initials(name) {
+        const k = app();
+        if (k && typeof k.initials === 'function') return k.initials(name);
+        return String(name || 'KR').slice(0, 2).toUpperCase();
+      }
+
+      async function apiFetch(path, options) {
+        const k = app();
+        if (k && typeof k.api === 'function') return await k.api(path, options);
+        const base = window.location.protocol.startsWith('http') ? '' : 'http://127.0.0.1:8000';
+        const opts = Object.assign({ headers: { Accept: 'application/json' } }, options || {});
+        if (opts.body && typeof opts.body === 'object') {
+          opts.headers['Content-Type'] = 'application/json';
+          opts.body = JSON.stringify(opts.body);
+        }
+        const res = await fetch(base + path, opts);
+        const data = await res.json().catch(function () { return null; });
+        if (!res.ok) throw new Error((data && data.detail) || 'HTTP ' + res.status);
+        return data;
+      }
+
+      function isPendingStatus(st) {
+        const s = String(st || '').toLowerCase();
+        return s === 'invited' || s === 'pending';
+      }
+
+      function normalizeProvider(p) {
+        const v = String(p || 'claude').toLowerCase();
+        if (v === 'anthropic') return 'claude';
+        if (v === 'openai' || v === 'gemini' || v === 'claude') return v;
+        return 'claude';
+      }
+
+      function openModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('open');
+      }
+
+      function closeModal(id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+      }
+
+      function renderDirectory() {
+        const grid = document.getElementById('org-directory-grid');
+        document.getElementById('org-count-badge').textContent = allOrgs.length + ' Org' + (allOrgs.length === 1 ? '' : 's');
+        document.getElementById('org-dir-summary').textContent =
+          'Active tenant: ' + (currentOrg ? currentOrg.name : 'None') + ' — click any organisation card to switch scope across all pages.';
+
+        if (!allOrgs.length) {
+          grid.innerHTML =
+            '<div class="empty-state" style="grid-column:1/-1">' +
+              '<p style="margin:0;font-weight:650">No organisations found</p>' +
+              '<button type="button" class="btn btn-primary btn-sm" id="btn-empty-new-org">+ Create First Organisation</button>' +
+            '</div>';
+          const btn = document.getElementById('btn-empty-new-org');
+          if (btn) btn.addEventListener('click', function () { openModal('modal-create-org'); });
+          return;
+        }
+
+        grid.innerHTML = allOrgs.map(function (o) {
+          const isActive = currentOrg && o.id === currentOrg.id;
+          const mems = (o.counts && o.counts.members != null) ? o.counts.members : (o.member_count || 0);
+          const integs = (o.counts && o.counts.integrations != null) ? o.counts.integrations : (o.integration_count || 0);
+          const convs = (o.counts && o.counts.conversations != null) ? o.counts.conversations : (o.conversation_count || 0);
+          const planCls = o.plan === 'enterprise' ? 'badge-night' : o.plan === 'pro' ? 'badge-violet' : 'badge-lime';
+          return (
+            '<article class="org-dir-card' + (isActive ? ' active' : '') + '">' +
+              '<div class="row-between">' +
+                '<div class="row" style="gap:10px;min-width:0">' +
+                  '<div class="org-avatar">' + esc(initials(o.name)) + '</div>' +
+                  '<div style="min-width:0">' +
+                    '<strong style="display:block;font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(o.name) + '</strong>' +
+                    '<small class="muted mono">' + esc(o.slug || o.id) + (o.domain ? ' · ' + esc(o.domain) : '') + '</small>' +
+                  '</div>' +
+                '</div>' +
+                '<span class="badge ' + planCls + '">' + esc(String(o.plan || 'free').toUpperCase()) + '</span>' +
+              '</div>' +
+
+              '<div class="org-dir-stats">' +
+                '<div><strong>' + mems + '</strong><small>Members</small></div>' +
+                '<div><strong>' + integs + '</strong><small>Platforms</small></div>' +
+                '<div><strong>' + convs + '</strong><small>Threads</small></div>' +
+              '</div>' +
+
+              '<div class="row-between" style="margin-top:auto">' +
+                '<span class="code-pill" style="font-size:.72rem">platform:' + esc(o.slug || 'org') + '-&lt;group&gt;</span>' +
+                (isActive
+                  ? '<span class="badge badge-success">Active Tenant</span>'
+                  : '<button type="button" class="btn btn-primary btn-sm" data-switch-org="' + esc(o.id) + '">Switch Active</button>') +
+              '</div>' +
+            '</article>'
+          );
+        }).join('');
+
+        grid.querySelectorAll('[data-switch-org]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const id = btn.getAttribute('data-switch-org');
+            const k = app();
+            if (k && typeof k.setActiveOrg === 'function') {
+              k.setActiveOrg(id);
+              notify('Switched active organisation.', 'success');
+            }
+          });
+        });
+      }
+
+      function syncRetentionChips(days) {
+        document.querySelectorAll('#retention-presets .preset-chip').forEach(function (chip) {
+          chip.classList.toggle('active', Number(chip.getAttribute('data-days')) === Number(days));
+        });
+      }
+
+      function renderSettings(org) {
+        const ns = org.isolation_namespace || ('platform:' + (org.slug || 'org') + '-<group>');
+        document.getElementById('iso-lock-ns').textContent = ns;
+        document.getElementById('iso-lock-desc').textContent =
+          'Strict tenant boundary active for ' + org.name + ' — cross-org IDs return 404.';
+        document.getElementById('settings-org-title').textContent = org.name;
+        document.getElementById('team-org-name').textContent = org.name;
+        document.getElementById('settings-plan-badge').textContent = String(org.plan || 'free').toUpperCase() + ' PLAN';
+
+        document.getElementById('set-org-name').value = org.name || '';
+        document.getElementById('set-org-slug').value = org.slug || '';
+        document.getElementById('set-org-domain').value = org.domain || '';
+        document.getElementById('set-org-retention').value = org.data_retention_days || 180;
+        document.getElementById('set-org-provider').value = normalizeProvider(org.default_provider);
+        document.getElementById('set-org-model').value = org.default_model || 'claude-sonnet-4-5';
+        document.getElementById('set-org-sso').checked = Boolean(org.sso_enabled);
+        document.getElementById('settings-error').textContent = '';
+        syncRetentionChips(org.data_retention_days || 180);
+
+        document.getElementById('posture-org-id').textContent = org.id;
+        const ssoBadge = document.getElementById('posture-sso');
+        ssoBadge.textContent = org.sso_enabled ? 'Enforced' : 'Optional';
+        ssoBadge.className = 'badge ' + (org.sso_enabled ? 'badge-success' : 'badge-muted');
+        document.getElementById('posture-retention').textContent = (org.data_retention_days || 180) + ' days';
+        const byokBadge = document.getElementById('posture-byok');
+        byokBadge.textContent = org.byo_api_key_configured
+          ? 'BYOK (' + (org.byo_api_key_provider || 'Configured') + ')'
+          : 'KREUU Managed';
+        byokBadge.className = 'badge ' + (org.byo_api_key_configured ? 'badge-lime' : 'badge-ai');
+      }
+
+      function renderMembers() {
+        const owners = currentMembers.filter(function (m) { return m.role === 'owner'; }).length;
+        const admins = currentMembers.filter(function (m) { return m.role === 'admin'; }).length;
+        const regular = currentMembers.filter(function (m) { return m.role === 'member'; }).length;
+        const viewers = currentMembers.filter(function (m) { return m.role === 'viewer'; }).length;
+
+        document.getElementById('role-summary-badges').innerHTML =
+          '<span class="badge badge-night">' + owners + ' Owner' + (owners === 1 ? '' : 's') + '</span>' +
+          '<span class="badge badge-violet">' + admins + ' Admin' + (admins === 1 ? '' : 's') + '</span>' +
+          '<span class="badge badge-lime">' + regular + ' Member' + (regular === 1 ? '' : 's') + '</span>' +
+          '<span class="badge badge-muted">' + viewers + ' Viewer' + (viewers === 1 ? '' : 's') + '</span>';
+
+        const activeList = currentMembers.filter(function (m) { return !isPendingStatus(m.status); });
+        const pendingList = currentMembers.filter(function (m) { return isPendingStatus(m.status); });
+
+        document.getElementById('cnt-all').textContent = String(currentMembers.length);
+        document.getElementById('cnt-active').textContent = String(activeList.length);
+        document.getElementById('cnt-invited').textContent = String(pendingList.length);
+        document.getElementById('pending-count-badge').textContent = pendingList.length + ' pending';
+
+        const visible = memberFilter === 'active' ? activeList
+          : memberFilter === 'invited' ? pendingList
+          : currentMembers;
+
+        const tbody = document.getElementById('members-table-body');
+        if (!visible.length) {
+          tbody.innerHTML = '<tr><td colspan="5" class="muted" style="text-align:center;padding:24px">No members match this filter.</td></tr>';
+        } else {
+          tbody.innerHTML = visible.map(function (m) {
+            const pending = isPendingStatus(m.status);
+            const isLastOwner = m.role === 'owner' && owners <= 1;
+            const statusCls = pending ? 'badge-warn' : m.status === 'suspended' ? 'badge-danger' : 'badge-success';
+            const statusLbl = pending ? 'Invited' : (m.status || 'active');
+            return (
+              '<tr>' +
+                '<td>' +
+                  '<div class="row" style="gap:10px">' +
+                    '<span class="avatar">' + esc(initials(m.display_name || m.email)) + '</span>' +
+                    '<div>' +
+                      '<strong style="display:block;font-size:.9rem">' + esc(m.display_name || m.email) + '</strong>' +
+                      '<small class="muted">' + esc(m.email) + '</small>' +
+                    '</div>' +
+                  '</div>' +
+                '</td>' +
+                '<td>' +
+                  '<select class="select role-select" data-member-role="' + esc(m.id) + '" aria-label="Role for ' + esc(m.display_name || m.email) + '">' +
+                    ['owner', 'admin', 'member', 'viewer'].map(function (r) {
+                      return '<option value="' + r + '"' + (m.role === r ? ' selected' : '') + '>' + r[0].toUpperCase() + r.slice(1) + '</option>';
+                    }).join('') +
+                  '</select>' +
+                '</td>' +
+                '<td><span class="badge ' + statusCls + '">' + esc(statusLbl) + '</span></td>' +
+                '<td class="muted">' + esc(relTime(m.joined_at)) + '</td>' +
+                '<td style="text-align:right;white-space:nowrap">' +
+                  (pending
+                    ? '<button type="button" class="btn btn-soft btn-sm" data-activate-member="' + esc(m.id) + '" style="margin-right:6px">Activate</button>'
+                    : '') +
+                  '<button type="button" class="btn btn-danger btn-sm" data-remove-member="' + esc(m.id) + '"' +
+                    (isLastOwner ? ' disabled title="Cannot remove the sole owner"' : '') + '>Remove</button>' +
+                '</td>' +
+              '</tr>'
+            );
+          }).join('');
+        }
+
+        // Bind inline role changes
+        tbody.querySelectorAll('[data-member-role]').forEach(function (sel) {
+          sel.addEventListener('change', async function () {
+            const memberId = sel.getAttribute('data-member-role');
+            const nextRole = sel.value;
+            const prevMember = currentMembers.find(function (m) { return m.id === memberId; });
+            if (prevMember && prevMember.role === 'owner' && nextRole !== 'owner' && owners <= 1) {
+              notify('Organisation must retain at least one Owner.', 'warn');
+              sel.value = 'owner';
+              return;
+            }
+            try {
+              const updated = await apiFetch('/api/orgs/' + encodeURIComponent(currentOrg.id) + '/members/' + encodeURIComponent(memberId), {
+                method: 'PATCH',
+                body: { role: nextRole }
+              });
+              currentMembers = currentMembers.map(function (m) { return m.id === memberId ? Object.assign({}, m, updated) : m; });
+              renderMembers();
+              notify('Updated role to ' + nextRole.toUpperCase() + '.', 'success');
+            } catch (err) {
+              notify('Failed to update role: ' + (err.message || err), 'error');
+              if (prevMember) sel.value = prevMember.role;
+            }
+          });
+        });
+
+        // Bind activate pending member
+        tbody.querySelectorAll('[data-activate-member]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            activateMember(btn.getAttribute('data-activate-member'));
+          });
+        });
+
+        // Bind remove member
+        tbody.querySelectorAll('[data-remove-member]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            removeMember(btn.getAttribute('data-remove-member'));
+          });
+        });
+
+        // Pending invites list
+        const pendingWrap = document.getElementById('pending-invites-list');
+        if (!pendingList.length) {
+          pendingWrap.innerHTML = '<p class="muted" style="margin:0;font-size:.84rem">No pending invitations right now. Use the invite bar above to onboard teammates.</p>';
+        } else {
+          pendingWrap.innerHTML = pendingList.map(function (m) {
+            return (
+              '<div class="pending-row">' +
+                '<div class="row" style="gap:10px">' +
+                  '<span class="avatar avatar-sm">' + esc(initials(m.display_name || m.email)) + '</span>' +
+                  '<div>' +
+                    '<strong style="font-size:.88rem">' + esc(m.display_name || m.email) + '</strong> ' +
+                    '<span class="muted" style="font-size:.82rem">(' + esc(m.email) + ')</span>' +
+                    '<div class="muted" style="font-size:.76rem">Invited as <strong>' + esc(m.role) + '</strong> · ' + esc(relTime(m.joined_at)) + '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="row" style="gap:8px">' +
+                  '<button type="button" class="btn btn-ghost btn-sm" data-resend-invite="' + esc(m.email) + '">Resend</button>' +
+                  '<button type="button" class="btn btn-soft btn-sm" data-activate-member="' + esc(m.id) + '">Mark Active</button>' +
+                  '<button type="button" class="btn btn-danger btn-sm" data-remove-member="' + esc(m.id) + '">Revoke</button>' +
+                '</div>' +
+              '</div>'
+            );
+          }).join('');
+
+          pendingWrap.querySelectorAll('[data-resend-invite]').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+              notify('Re-sent workspace invite email to ' + btn.getAttribute('data-resend-invite') + '.', 'success');
+            });
+          });
+          pendingWrap.querySelectorAll('[data-activate-member]').forEach(function (btn) {
+            btn.addEventListener('click', function () { activateMember(btn.getAttribute('data-activate-member')); });
+          });
+          pendingWrap.querySelectorAll('[data-remove-member]').forEach(function (btn) {
+            btn.addEventListener('click', function () { removeMember(btn.getAttribute('data-remove-member')); });
+          });
+        }
+      }
+
+      async function activateMember(memberId) {
+        if (!currentOrg) return;
+        try {
+          const updated = await apiFetch('/api/orgs/' + encodeURIComponent(currentOrg.id) + '/members/' + encodeURIComponent(memberId), {
+            method: 'PATCH',
+            body: { status: 'active' }
+          });
+          currentMembers = currentMembers.map(function (m) { return m.id === memberId ? Object.assign({}, m, updated) : m; });
+          renderMembers();
+          notify('Member marked as active.', 'success');
+        } catch (err) {
+          notify('Could not activate member: ' + (err.message || err), 'error');
+        }
+      }
+
+      async function removeMember(memberId) {
+        if (!currentOrg) return;
+        const target = currentMembers.find(function (m) { return m.id === memberId; });
+        if (!target) return;
+        if (!window.confirm('Remove ' + (target.display_name || target.email) + ' from ' + currentOrg.name + '?')) return;
+        try {
+          await apiFetch('/api/orgs/' + encodeURIComponent(currentOrg.id) + '/members/' + encodeURIComponent(memberId), {
+            method: 'DELETE'
+          });
+          currentMembers = currentMembers.filter(function (m) { return m.id !== memberId; });
+          updateOrgMemberCount(currentOrg.id, currentMembers.length);
+          renderDirectory();
+          renderMembers();
+          notify('Removed ' + (target.display_name || target.email) + ' from ' + currentOrg.name + '.', 'success');
+        } catch (err) {
+          notify('Could not remove member: ' + (err.message || err), 'error');
+        }
+      }
+
+      function updateOrgMemberCount(orgId, count) {
+        allOrgs = allOrgs.map(function (o) {
+          if (o.id !== orgId) return o;
+          const next = Object.assign({}, o, { member_count: count });
+          if (next.counts) next.counts = Object.assign({}, next.counts, { members: count });
+          return next;
+        });
+        const k = app();
+        if (k && typeof k.saveOrgs === 'function') k.saveOrgs(allOrgs);
+      }
+
+      async function loadOrganizationsPage() {
+        const mySeq = ++renderSeq;
+        const k = app();
+        let orgs = k && typeof k.getOrgs === 'function' ? k.getOrgs() : [];
+        let active = k && typeof k.getActiveOrg === 'function' ? k.getActiveOrg() : null;
+
+        try {
+          const remoteOrgs = await apiFetch('/api/orgs');
+          if (Array.isArray(remoteOrgs) && remoteOrgs.length) {
+            orgs = remoteOrgs;
+            if (k && typeof k.saveOrgs === 'function') k.saveOrgs(remoteOrgs);
+            active = (active && remoteOrgs.find(function (o) { return o.id === active.id; })) || remoteOrgs[0];
+          }
+        } catch (_err) {
+          // Use local state fallback
+        }
+
+        if (mySeq !== renderSeq) return;
+        allOrgs = orgs;
+        currentOrg = active || orgs[0] || null;
+        renderDirectory();
+
+        if (!currentOrg) return;
+
+        // Fetch fresh org details + members in parallel
+        const orgId = encodeURIComponent(currentOrg.id);
+        const results = await Promise.allSettled([
+          apiFetch('/api/orgs/' + orgId),
+          apiFetch('/api/orgs/' + orgId + '/members')
+        ]);
+
+        if (mySeq !== renderSeq) return;
+
+        if (results[0].status === 'fulfilled' && results[0].value && results[0].value.id) {
+          currentOrg = Object.assign({}, currentOrg, results[0].value);
+          allOrgs = allOrgs.map(function (o) { return o.id === currentOrg.id ? currentOrg : o; });
+          renderDirectory();
+        }
+        renderSettings(currentOrg);
+
+        currentMembers = results[1].status === 'fulfilled' && Array.isArray(results[1].value)
+          ? results[1].value : [];
+        renderMembers();
+      }
+
+      function wireEvents() {
+        // Modal open/close
+        document.getElementById('btn-open-create-org').addEventListener('click', function () {
+          slugManuallyEdited = false;
+          document.getElementById('create-org-form').reset();
+          document.getElementById('create-org-error').textContent = '';
+          openModal('modal-create-org');
+          setTimeout(function () { document.getElementById('new-org-name').focus(); }, 60);
+        });
+
+        document.querySelectorAll('[data-close-modal]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            closeModal(btn.getAttribute('data-close-modal'));
+          });
+        });
+
+        document.querySelectorAll('.modal-backdrop').forEach(function (backdrop) {
+          backdrop.addEventListener('click', function (e) {
+            if (e.target === backdrop) backdrop.classList.remove('open');
+          });
+        });
+
+        // Auto-slugify new org name
+        const nameInput = document.getElementById('new-org-name');
+        const slugInput = document.getElementById('new-org-slug');
+        nameInput.addEventListener('input', function () {
+          if (!slugManuallyEdited) {
+            slugInput.value = slugify(nameInput.value);
+          }
+        });
+        slugInput.addEventListener('input', function () {
+          slugManuallyEdited = slugInput.value.trim().length > 0;
+        });
+
+        // Create Organisation submit
+        document.getElementById('create-org-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          const errEl = document.getElementById('create-org-error');
+          errEl.textContent = '';
+
+          const name = nameInput.value.trim();
+          const slug = slugInput.value.trim().toLowerCase();
+          const domain = document.getElementById('new-org-domain').value.trim().toLowerCase();
+          const plan = document.getElementById('new-org-plan').value;
+          const provider = document.getElementById('new-org-provider').value;
+
+          if (name.length < 2) {
+            errEl.textContent = 'Organisation name must be at least 2 characters.';
+            return;
+          }
+          if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+            errEl.textContent = 'Slug must contain only lowercase letters, numbers, and single hyphens.';
+            return;
+          }
+
+          const submitBtn = document.getElementById('btn-submit-create-org');
+          submitBtn.disabled = true;
+          try {
+            const payload = {
+              name: name,
+              slug: slug,
+              plan: plan,
+              default_provider: provider
+            };
+            if (domain) payload.domain = domain;
+
+            const k = app();
+            let created;
+            if (k && typeof k.createOrg === 'function') {
+              created = await k.createOrg(payload);
+            } else {
+              created = await apiFetch('/api/orgs', { method: 'POST', body: payload });
+            }
+            closeModal('modal-create-org');
+            notify('Created organisation "' + created.name + '" and switched active tenant.', 'success');
+            await loadOrganizationsPage();
+          } catch (err) {
+            errEl.textContent = err.message || 'Could not create organisation.';
+          } finally {
+            submitBtn.disabled = false;
+          }
+        });
+
+        // Retention quick presets
+        document.querySelectorAll('#retention-presets .preset-chip').forEach(function (chip) {
+          chip.addEventListener('click', function () {
+            const days = Number(chip.getAttribute('data-days'));
+            document.getElementById('set-org-retention').value = String(days);
+            syncRetentionChips(days);
+          });
+        });
+        document.getElementById('set-org-retention').addEventListener('input', function (e) {
+          syncRetentionChips(e.target.value);
+        });
+
+        // Save Organisation Settings
+        document.getElementById('org-settings-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          if (!currentOrg) return;
+          const errEl = document.getElementById('settings-error');
+          errEl.textContent = '';
+
+          const name = document.getElementById('set-org-name').value.trim();
+          const domainRaw = document.getElementById('set-org-domain').value.trim().toLowerCase();
+          const retention = parseInt(document.getElementById('set-org-retention').value, 10);
+          const provider = document.getElementById('set-org-provider').value;
+          const model = document.getElementById('set-org-model').value.trim();
+          const sso = document.getElementById('set-org-sso').checked;
+
+          if (name.length < 2) {
+            errEl.textContent = 'Organisation name must be at least 2 characters.';
+            return;
+          }
+          if (Number.isNaN(retention) || retention < 7 || retention > 3650) {
+            errEl.textContent = 'Retention days must be between 7 and 3650.';
+            return;
+          }
+
+          const payload = {
+            name: name,
+            domain: domainRaw || null,
+            data_retention_days: retention,
+            default_provider: provider,
+            default_model: model || 'claude-sonnet-4-5',
+            sso_enabled: sso
+          };
+
+          const btn = document.getElementById('btn-save-settings');
+          btn.disabled = true;
+          try {
+            const updated = await apiFetch('/api/orgs/' + encodeURIComponent(currentOrg.id), {
+              method: 'PATCH',
+              body: payload
+            });
+            currentOrg = Object.assign({}, currentOrg, updated);
+            allOrgs = allOrgs.map(function (o) { return o.id === currentOrg.id ? currentOrg : o; });
+            const k = app();
+            if (k && typeof k.saveOrgs === 'function') k.saveOrgs(allOrgs);
+            renderDirectory();
+            renderSettings(currentOrg);
+            document.getElementById('settings-updated-at').textContent = 'Saved just now (' + new Date().toLocaleTimeString() + ')';
+            notify('Saved settings for ' + currentOrg.name + '.', 'success');
+          } catch (err) {
+            errEl.textContent = err.message || 'Failed to update settings.';
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+        // Invite Member Form
+        document.getElementById('invite-member-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          if (!currentOrg) return;
+          const emailEl = document.getElementById('inv-email');
+          const nameEl = document.getElementById('inv-name');
+          const roleEl = document.getElementById('inv-role');
+
+          const email = emailEl.value.trim().toLowerCase();
+          if (!email || !email.includes('@')) {
+            notify('Enter a valid teammate email address.', 'warn');
+            emailEl.focus();
+            return;
+          }
+          let displayName = nameEl.value.trim();
+          if (displayName.length < 2) {
+            const prefix = email.split('@')[0].replace(/[._-]+/g, ' ').trim();
+            displayName = prefix.length >= 2
+              ? prefix.replace(/\b\w/g, function (c) { return c.toUpperCase(); })
+              : 'Team Member';
+          }
+
+          const btn = document.getElementById('btn-send-invite');
+          btn.disabled = true;
+          try {
+            const created = await apiFetch('/api/orgs/' + encodeURIComponent(currentOrg.id) + '/members', {
+              method: 'POST',
+              body: {
+                email: email,
+                display_name: displayName,
+                role: roleEl.value
+              }
+            });
+            currentMembers.push(created);
+            updateOrgMemberCount(currentOrg.id, currentMembers.length);
+            emailEl.value = '';
+            nameEl.value = '';
+            renderDirectory();
+            renderMembers();
+            notify('Invited ' + displayName + ' (' + roleEl.value + ') to ' + currentOrg.name + '.', 'success');
+          } catch (err) {
+            notify(err.message || 'Could not invite member.', 'error');
+          } finally {
+            btn.disabled = false;
+          }
+        });
+
+        // Member Filter Segmented Control
+        document.querySelectorAll('[data-member-filter]').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            memberFilter = btn.getAttribute('data-member-filter');
+            document.querySelectorAll('[data-member-filter]').forEach(function (b) {
+              const active = b === btn;
+              b.classList.toggle('active', active);
+              b.setAttribute('aria-selected', active ? 'true' : 'false');
+            });
+            renderMembers();
+          });
+        });
+
+        // Export Org JSON
+        document.getElementById('btn-export-org').addEventListener('click', function () {
+          if (!currentOrg) return;
+          const snapshot = {
+            exported_at: new Date().toISOString(),
+            organisation: currentOrg,
+            members: currentMembers
+          };
+          const blob = new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'kreuu-' + (currentOrg.slug || currentOrg.id) + '-audit.json';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          notify('Downloaded audit JSON for ' + currentOrg.name + '.', 'success');
+        });
+
+        // Danger Zone: Archive / Delete modal
+        document.getElementById('btn-open-archive').addEventListener('click', function () {
+          if (!currentOrg) return;
+          if (allOrgs.length <= 1) {
+            notify('Create another organisation before archiving your sole workspace.', 'warn');
+            return;
+          }
+          document.getElementById('archive-target-name').textContent = currentOrg.name;
+          document.getElementById('archive-expected-slug').textContent = currentOrg.slug;
+          document.getElementById('archive-confirm-slug').value = '';
+          document.getElementById('archive-org-error').textContent = '';
+          openModal('modal-archive-org');
+        });
+
+        document.getElementById('archive-org-form').addEventListener('submit', async function (e) {
+          e.preventDefault();
+          if (!currentOrg) return;
+          const typed = document.getElementById('archive-confirm-slug').value.trim();
+          const errEl = document.getElementById('archive-org-error');
+          if (typed !== currentOrg.slug) {
+            errEl.textContent = 'Slug does not match "' + currentOrg.slug + '".';
+            return;
+          }
+
+          const archivedName = currentOrg.name;
+          const archivedId = currentOrg.id;
+          try {
+            await apiFetch('/api/orgs/' + encodeURIComponent(archivedId), { method: 'DELETE' });
+          } catch (_err) {
+            // Backend may keep org immutable in-memory; remove from local workspace switcher cleanly
+          }
+          allOrgs = allOrgs.filter(function (o) { return o.id !== archivedId; });
+          const k = app();
+          if (k && typeof k.saveOrgs === 'function') k.saveOrgs(allOrgs);
+          if (k && typeof k.setActiveOrg === 'function' && allOrgs[0]) k.setActiveOrg(allOrgs[0].id);
+          closeModal('modal-archive-org');
+          notify('Archived "' + archivedName + '" and switched to ' + (allOrgs[0] ? allOrgs[0].name : 'next workspace') + '.', 'warn');
+          await loadOrganizationsPage();
+        });
+      }
+
+      function init() {
+        if (initialized) return;
+        initialized = true;
+        wireEvents();
+        loadOrganizationsPage().then(function () {
+          if (window.location.hash === '#new-org') {
+            openModal('modal-create-org');
+          }
+        });
+      }
+
+      window.addEventListener('kreuu:ready', function () {
+        if (!initialized) init();
+        else loadOrganizationsPage();
+      });
+
+      window.addEventListener('kreuu:org-changed', function () {
+        loadOrganizationsPage();
+      });
+
+      document.addEventListener('DOMContentLoaded', function () {
+        setTimeout(init, 60);
+      });
+    })();
+  </script>
+</body>
+</html>

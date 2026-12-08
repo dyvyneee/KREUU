@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sign In — KREUU</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5/full.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/app.js" defer></script>
+  <style>
+    .auth-hero-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .auth-hero-logo {
+      height: 40px;
+      width: auto;
+      color: var(--star);
+      --u1: #A57BFF;
+    }
+    .auth-hero-copy {
+      max-width: 460px;
+      margin: 40px 0;
+    }
+    .auth-hero-copy h1 {
+      font-size: clamp(1.9rem, 3.6vw, 2.9rem);
+      color: var(--star);
+      margin-bottom: 14px;
+    }
+    .auth-hero-copy p {
+      color: var(--night-muted);
+      font-size: 1rem;
+      margin: 0 0 24px;
+    }
+    .auth-points {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 12px;
+    }
+    .auth-points li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      color: #D9D6F2;
+      font-size: .92rem;
+    }
+    .auth-points .pt-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--leaf);
+      margin-top: 7px;
+      box-shadow: 0 0 10px rgba(184, 243, 74, .65);
+      flex: none;
+    }
+    .auth-hero-foot {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: .82rem;
+      color: var(--night-muted);
+      border-top: 1px solid rgba(243, 241, 255, .12);
+      padding-top: 16px;
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--rule);
+      margin-bottom: 22px;
+    }
+    .auth-tabs button {
+      border: 0;
+      border-radius: 999px;
+      padding: 10px 14px;
+      font-weight: 650;
+      font-size: .88rem;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background .2s, color .2s;
+    }
+    .auth-tabs button[aria-selected="true"] {
+      background: var(--ink);
+      color: var(--leaf);
+    }
+    .pw-meter {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: .78rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .pw-meter-bar {
+      flex: 1;
+      height: 6px;
+      border-radius: 999px;
+      background: #E4EBD6;
+      overflow: hidden;
+    }
+    .pw-meter-bar > span {
+      display: block;
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: #EF4444;
+      transition: width .25s var(--ease), background .25s;
+    }
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin: 20px 0 16px;
+      font-size: .78rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .06em;
+    }
+    .auth-divider::before,
+    .auth-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: #DCE8C2;
+    }
+    .demo-box {
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: var(--card);
+      border: 1px solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .demo-box p {
+      margin: 0;
+      font-size: .82rem;
+      color: var(--muted);
+    }
+    .auth-banner {
+      margin-bottom: 16px;
+      display: none;
+    }
+    .auth-banner.show {
+      display: flex;
+    }
+  </style>
+</head>
+<body class="auth-body">
+  <div class="auth-split">
+    <section class="auth-hero" aria-label="KREUU platform overview">
+      <div class="auth-hero-top">
+        <a href="kreuu-website.html" aria-label="Back to KREUU website" style="display:inline-flex;align-items:center">
+          <svg class="auth-hero-logo" viewBox="32 32 386 172"><use href="#kreuu-logo"/></svg>
+        </a>
+        <a class="btn btn-ghost-night btn-sm" href="kreuu-website.html">&larr; Website</a>
+      </div>
+
+      <div class="auth-hero-copy">
+        <p class="kicker">Multi-Organisational Control Plane</p>
+        <h1 class="display">Teams don’t lose messages. They lose <span class="glow-word">decisions</span>.</h1>
+        <p>Sign in to manage organisations, connect Slack, Telegram and Discord groups, configure specialised AI agents, and audit every decision with strict tenant isolation.</p>
+        <ul class="auth-points">
+          <li><span class="pt-dot"></span><span><b>True multi-org switching:</b> move cleanly between workspaces like ChowKart, Acme Labs, and student sandboxes.</span></li>
+          <li><span class="pt-dot"></span><span><b>Hard group isolation:</b> every thread is strictly scoped to <span class="code-pill">platform:org-group</span>.</span></li>
+          <li><span class="pt-dot"></span><span><b>Zero-lock-in AI router:</b> switch Anthropic Claude, OpenAI GPT, or Google Gemini per organisation.</span></li>
+        </ul>
+      </div>
+
+      <div class="auth-hero-foot">
+        <span>Secured with Argon2id + Bearer JWT</span>
+        <span id="auth-api-status" class="status-pill" style="background:rgba(243,241,255,.08);border-color:rgba(243,241,255,.16);color:var(--star)">
+          <span class="status-dot"></span><span>Checking API…</span>
+        </span>
+      </div>
+    </section>
+
+    <main class="auth-main">
+      <div class="auth-card">
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" role="tab" id="tab-signin" aria-selected="true" aria-controls="panel-signin">Sign In</button>
+          <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="panel-register">Create Account</button>
+        </div>
+
+        <div class="alert alert-danger auth-banner" id="auth-error-banner" role="alert">
+          <span id="auth-error-msg"></span>
+        </div>
+
+        <!-- Sign In Panel -->
+        <form id="panel-signin" role="tabpanel" aria-labelledby="tab-signin" novalidate>
+          <div style="margin-bottom:18px">
+            <h2 class="display" style="font-size:1.35rem">Welcome back</h2>
+            <p class="muted" style="margin:4px 0 0;font-size:.9rem">Sign in to open your KREUU organisations.</p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="signin-email">Work email</label>
+            <input class="input" id="signin-email" name="email" type="email" autocomplete="email" required placeholder="you@company.com">
+            <div class="error-text" id="signin-email-err"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="signin-password">Password</label>
+            <input class="input" id="signin-password" name="password" type="password" autocomplete="current-password" required placeholder="Enter your password">
+            <div class="error-text" id="signin-password-err"></div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="signin-submit" style="margin-top:8px">Sign In to Dashboard</button>
+        </form>
+
+        <!-- Create Account Panel -->
+        <form id="panel-register" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
+          <div style="margin-bottom:18px">
+            <h2 class="display" style="font-size:1.35rem">Create your account</h2>
+            <p class="muted" style="margin:4px 0 0;font-size:.9rem">Start a new organisation or join your team on KREUU.</p>
+          </div>
+
+          <div class="field">
+            <label class="label" for="reg-name">Display name</label>
+            <input class="input" id="reg-name" name="display_name" type="text" autocomplete="name" required minlength="2" maxlength="100" placeholder="Ada Okafor">
+            <div class="error-text" id="reg-name-err"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="reg-email">Work email</label>
+            <input class="input" id="reg-email" name="email" type="email" autocomplete="email" required placeholder="ada@acmelabs.ai">
+            <div class="error-text" id="reg-email-err"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="reg-password">Password <span class="muted">(min 12 characters)</span></label>
+            <input class="input" id="reg-password" name="password" type="password" autocomplete="new-password" required minlength="12" maxlength="128" placeholder="At least 12 characters">
+            <div class="pw-meter">
+              <div class="pw-meter-bar"><span id="pw-bar"></span></div>
+              <span id="pw-label">0 / 12 chars</span>
+            </div>
+            <div class="error-text" id="reg-password-err"></div>
+          </div>
+
+          <div class="field">
+            <label class="label" for="reg-confirm">Confirm password</label>
+            <input class="input" id="reg-confirm" name="confirm" type="password" autocomplete="new-password" required placeholder="Repeat password">
+            <div class="error-text" id="reg-confirm-err"></div>
+          </div>
+
+          <button type="submit" class="btn btn-primary btn-block" id="reg-submit" style="margin-top:8px">Create Account &amp; Set Up Organisation</button>
+        </form>
+
+        <div class="auth-divider">or explore immediately</div>
+
+        <div class="demo-box">
+          <p><strong>No PostgreSQL running locally?</strong> Enter interactive Demo Mode with pre-seeded multi-org workspaces (ChowKart, Acme Labs &amp; Founders Sandbox).</p>
+          <div class="row">
+            <button type="button" class="btn btn-lime btn-sm" id="btn-demo-dashboard" style="flex:1">Continue in Demo Mode</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-demo-onboarding">Launch Setup Wizard</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      const tabSignIn = document.getElementById('tab-signin');
+      const tabRegister = document.getElementById('tab-register');
+      const panelSignIn = document.getElementById('panel-signin');
+      const panelRegister = document.getElementById('panel-register');
+      const banner = document.getElementById('auth-error-banner');
+      const bannerMsg = document.getElementById('auth-error-msg');
+      const apiStatus = document.getElementById('auth-api-status');
+
+      function showBanner(msg) {
+        if (!msg) {
+          banner.classList.remove('show');
+          bannerMsg.textContent = '';
+          return;
+        }
+        bannerMsg.textContent = msg;
+        banner.classList.add('show');
+      }
+
+      function setMode(mode) {
+        const isReg = mode === 'register';
+        tabSignIn.setAttribute('aria-selected', String(!isReg));
+        tabRegister.setAttribute('aria-selected', String(isReg));
+        panelSignIn.hidden = isReg;
+        panelRegister.hidden = !isReg;
+        showBanner('');
+      }
+
+      tabSignIn.addEventListener('click', () => setMode('signin'));
+      tabRegister.addEventListener('click', () => setMode('register'));
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'register' || params.get('tab') === 'register') {
+        setMode('register');
+      }
+
+      // Live health badge
+      window.addEventListener('kreuu:ready', function (ev) {
+        const st = ev.detail || {};
+        const online = Boolean(st.backendOnline);
+        apiStatus.innerHTML =
+          '<span class="status-dot ' + (online ? 'online' : 'demo') + '"></span>' +
+          '<span>' + (online ? 'Backend API Connected' : 'Local Demo Ready') + '</span>';
+      });
+
+      // Password strength/length meter
+      const regPw = document.getElementById('reg-password');
+      const pwBar = document.getElementById('pw-bar');
+      const pwLabel = document.getElementById('pw-label');
+      regPw.addEventListener('input', function () {
+        const v = regPw.value;
+        const pct = Math.min(100, Math.round((v.length / 16) * 100));
+        pwBar.style.width = pct + '%';
+        if (v.length < 12) {
+          pwBar.style.background = '#EF4444';
+          pwLabel.textContent = v.length + ' / 12 min';
+        } else if (v.length < 16) {
+          pwBar.style.background = '#7657FF';
+          pwLabel.textContent = 'Good (' + v.length + ' chars)';
+        } else {
+          pwBar.style.background = '#22C55E';
+          pwLabel.textContent = 'Strong (' + v.length + ' chars)';
+        }
+      });
+
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      function safeNextUrl(fallback) {
+        const next = params.get('next');
+        if (next && /^[a-z0-9_-]+\.html(\?.*)?$/i.test(next)) return next;
+        return fallback;
+      }
+
+      // Sign In handler -> POST /auth/login
+      panelSignIn.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        showBanner('');
+        const email = document.getElementById('signin-email').value.trim();
+        const password = document.getElementById('signin-password').value;
+        const emailErr = document.getElementById('signin-email-err');
+        const pwErr = document.getElementById('signin-password-err');
+        emailErr.textContent = '';
+        pwErr.textContent = '';
+
+        let valid = true;
+        if (!emailRegex.test(email)) {
+          emailErr.textContent = 'Please enter a valid email address.';
+          valid = false;
+        }
+        if (!password) {
+          pwErr.textContent = 'Password is required.';
+          valid = false;
+        }
+        if (!valid) return;
+
+        const btn = document.getElementById('signin-submit');
+        btn.disabled = true;
+        btn.textContent = 'Signing in…';
+
+        try {
+          const res = await window.KreuuApp.api('/auth/login', {
+            method: 'POST',
+            body: { email, password },
+            fallback: false,
+          });
+          window.KreuuApp.setSession(res.access_token, res.user, { demo: false });
+          window.KreuuApp.toast('Welcome back, ' + (res.user && res.user.display_name || email), 'success');
+          window.location.href = safeNextUrl('dashboard.html');
+        } catch (err) {
+          if (err && err.status === 401) {
+            showBanner('Invalid email or password. Please check your credentials and try again.');
+          } else if (err && err.status === 422) {
+            showBanner('Please check your email format and password fields.');
+          } else {
+            showBanner((err && err.message ? err.message + ' — ' : '') + 'Auth database may be offline. Use "Continue in Demo Mode" below to explore all features.');
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Sign In to Dashboard';
+        }
+      });
+
+      // Register handler -> POST /auth/register then POST /auth/login
+      panelRegister.addEventListener('submit', async function (e) {
+        e.preventDefault();
+        showBanner('');
+        const displayName = document.getElementById('reg-name').value.trim();
+        const email = document.getElementById('reg-email').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const confirm = document.getElementById('reg-confirm').value;
+
+        const nameErr = document.getElementById('reg-name-err');
+        const emailErr = document.getElementById('reg-email-err');
+        const pwErr = document.getElementById('reg-password-err');
+        const confErr = document.getElementById('reg-confirm-err');
+        nameErr.textContent = '';
+        emailErr.textContent = '';
+        pwErr.textContent = '';
+        confErr.textContent = '';
+
+        let valid = true;
+        if (displayName.length < 2 || displayName.length > 100) {
+          nameErr.textContent = 'Display name must be between 2 and 100 characters.';
+          valid = false;
+        }
+        if (!emailRegex.test(email)) {
+          emailErr.textContent = 'Please enter a valid work email address.';
+          valid = false;
+        }
+        if (password.length < 12) {
+          pwErr.textContent = 'Password must be at least 12 characters long (backend security policy).';
+          valid = false;
+        }
+        if (password !== confirm) {
+          confErr.textContent = 'Passwords do not match.';
+          valid = false;
+        }
+        if (!valid) return;
+
+        const btn = document.getElementById('reg-submit');
+        btn.disabled = true;
+        btn.textContent = 'Creating account…';
+
+        try {
+          const user = await window.KreuuApp.api('/auth/register', {
+            method: 'POST',
+            body: { display_name: displayName, email, password },
+            fallback: false,
+          });
+          // Automatically sign in to acquire Bearer JWT
+          const loginRes = await window.KreuuApp.api('/auth/login', {
+            method: 'POST',
+            body: { email, password },
+            fallback: false,
+          });
+          window.KreuuApp.setSession(loginRes.access_token, loginRes.user || user, { demo: false });
+          window.KreuuApp.toast('Account created! Let us set up your organisation.', 'success');
+          window.location.href = 'onboarding.html';
+        } catch (err) {
+          if (err && err.status === 409) {
+            showBanner('An account with this email already exists. Switch to Sign In above.');
+          } else if (err && err.status === 422) {
+            showBanner(err.message || 'Validation failed. Ensure password is 12+ characters.');
+          } else {
+            showBanner((err && err.message ? err.message + ' — ' : '') + 'Postgres auth database may not be running locally. Click "Continue in Demo Mode" below to enter immediately.');
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = 'Create Account & Set Up Organisation';
+        }
+      });
+
+      // Demo Mode triggers
+      document.getElementById('btn-demo-dashboard').addEventListener('click', function () {
+        window.KreuuApp.enterDemoMode();
+        window.KreuuApp.toast('Entered KREUU Demo Mode', 'success');
+        window.location.href = safeNextUrl('dashboard.html');
+      });
+
+      document.getElementById('btn-demo-onboarding').addEventListener('click', function () {
+        window.KreuuApp.enterDemoMode();
+        window.location.href = 'onboarding.html';
+      });
+    });
+  </script>
+</body>
+</html>

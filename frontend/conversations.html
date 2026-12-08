@@ -1,0 +1,1342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Conversations &amp; Decision Ledger — KREUU</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded@5/index.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/fraunces@5/full.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5/index.css">
+  <link rel="stylesheet" href="assets/app.css">
+  <script src="assets/app.js" defer></script>
+  <style>
+    /* Page-scoped styles for Shared Conversations & Decision Ledger */
+    .conv-page-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+    .conv-page-head .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--serif, 'Fraunces Variable', Georgia, serif);
+      font-style: italic;
+      font-variation-settings: "SOFT" 100, "WONK" 1;
+      color: var(--violet-ink, #4F2BC9);
+      font-size: 1.05rem;
+      margin: 0 0 6px;
+    }
+    .conv-page-head .kicker::before {
+      content: "";
+      width: 20px;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--ai-grad, linear-gradient(135deg,#35C8FF 0%,#7657FF 52%,#D94BFF 100%));
+    }
+    .conv-page-head h1 {
+      font-family: var(--display, 'Unbounded Variable', sans-serif);
+      font-weight: 500;
+      font-size: clamp(1.45rem, 2.4vw, 2rem);
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+      margin: 0 0 6px;
+      color: var(--ink, #17162F);
+    }
+    .conv-subline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--muted, #4A5140);
+    }
+    .org-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 11px;
+      border-radius: 999px;
+      background: var(--lime-2, #D3F096);
+      color: var(--ink, #17162F);
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+
+    /* 3-Pane Split Workspace */
+    .workspace-3pane {
+      display: grid;
+      grid-template-columns: 310px minmax(0, 1fr) 345px;
+      gap: 18px;
+      align-items: start;
+      min-height: 640px;
+    }
+    @media (max-width: 1240px) {
+      .workspace-3pane {
+        grid-template-columns: 270px minmax(0, 1fr);
+      }
+      .pane-ledger {
+        grid-column: 1 / -1;
+      }
+    }
+    @media (max-width: 820px) {
+      .workspace-3pane {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Left Pane: Groups / Channels */
+    .pane-groups {
+      background: var(--white, #FFFFFF);
+      border: 1px solid var(--rule, #C6E28E);
+      border-radius: 24px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 44px -34px rgba(23,22,47,0.38);
+      max-height: calc(100vh - 180px);
+      min-height: 540px;
+    }
+    .groups-search {
+      width: 100%;
+      padding: 9px 13px;
+      border-radius: 12px;
+      border: 1.5px solid #D4E4B4;
+      background: var(--card, #F7FCEB);
+      font-size: 0.88rem;
+      color: var(--ink, #17162F);
+    }
+    .platform-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .plat-tab {
+      border: 1px solid var(--rule, #C6E28E);
+      background: var(--card, #F7FCEB);
+      color: var(--ink, #17162F);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .plat-tab.active {
+      background: var(--ink, #17162F);
+      color: var(--leaf, #B8F34A);
+      border-color: var(--ink, #17162F);
+    }
+    .group-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 2px;
+      flex: 1;
+    }
+    .group-item {
+      width: 100%;
+      text-align: left;
+      border: 1.5px solid transparent;
+      background: var(--card, #F7FCEB);
+      border-radius: 16px;
+      padding: 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s, transform 0.15s;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .group-item:hover {
+      background: #EFF9D8;
+      transform: translateY(-1px);
+    }
+    .group-item.active {
+      background: var(--white, #FFFFFF);
+      border-color: var(--violet, #7657FF);
+      box-shadow: 0 10px 24px -18px rgba(118,87,255,0.65);
+    }
+    .group-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .group-title {
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--ink, #17162F);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .plat-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      flex: none;
+    }
+    .plat-pill.slack { background: #F5E6F7; color: #5B1962; }
+    .plat-pill.telegram { background: #E0F2FE; color: #0369A1; }
+    .plat-pill.discord { background: #EEF2FF; color: #4338CA; }
+    .thread-id-chip {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.72rem;
+      color: var(--muted, #4A5140);
+      background: rgba(23,22,47,0.05);
+      padding: 3px 7px;
+      border-radius: 7px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .group-item-foot {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.74rem;
+      color: var(--muted, #4A5140);
+    }
+
+    /* Center Pane: Chat Message Timeline */
+    .pane-timeline {
+      background: var(--white, #FFFFFF);
+      border: 1px solid var(--rule, #C6E28E);
+      border-radius: 26px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 50px -36px rgba(23,22,47,0.42);
+      min-height: 620px;
+      max-height: calc(100vh - 180px);
+    }
+    .pane-timeline .isolation-banner {
+      background: linear-gradient(90deg, #100F2A 0%, #1F1B4D 65%, #2D1F66 100%);
+      color: var(--star, #F3F1FF);
+      padding: 11px 18px;
+      border-radius: 0;
+      border: 0;
+      border-bottom: 1px solid rgba(184,243,74,0.28);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 0.8rem;
+    }
+    .isolation-banner-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+    }
+    .isolation-lock {
+      display: inline-grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: rgba(184,243,74,0.18);
+      color: var(--leaf, #B8F34A);
+      font-size: 0.78rem;
+    }
+    .isolation-thread-tag {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      color: var(--leaf, #B8F34A);
+      background: rgba(255,255,255,0.08);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .timeline-head {
+      padding: 16px 20px;
+      border-bottom: 1px solid #EDF3E0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .timeline-head h2 {
+      font-family: var(--display, 'Unbounded Variable', sans-serif);
+      font-size: 1.05rem;
+      font-weight: 500;
+      margin: 0;
+      color: var(--ink, #17162F);
+    }
+    .timeline-head .meta {
+      font-size: 0.8rem;
+      color: var(--muted, #4A5140);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .messages-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      background: linear-gradient(180deg, #FCFDF9 0%, #FFFFFF 100%);
+    }
+
+    .chat-row {
+      display: grid;
+      grid-template-columns: 36px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+    .chat-av {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--ink, #17162F);
+      background: var(--lime-2, #D3F096);
+      flex: none;
+    }
+    .chat-av.ai {
+      background: var(--ai-grad, linear-gradient(135deg,#35C8FF 0%,#7657FF 52%,#D94BFF 100%));
+      color: #FFFFFF;
+      box-shadow: 0 0 0 3px rgba(118,87,255,0.16);
+    }
+    .chat-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 4px;
+      font-size: 0.8rem;
+    }
+    .chat-meta .who {
+      font-weight: 700;
+      color: var(--ink, #17162F);
+    }
+    .chat-meta .time {
+      color: var(--muted, #4A5140);
+      font-size: 0.74rem;
+    }
+    .ai-badge {
+      display: inline-block;
+      font-size: 0.67rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--ai-grad, linear-gradient(135deg,#35C8FF 0%,#7657FF 52%,#D94BFF 100%));
+      border-radius: 6px;
+      padding: 1px 6px;
+    }
+    .msg-state-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      padding: 1px 7px;
+      border-radius: 999px;
+    }
+    .msg-state-badge.edited {
+      background: #FEF3C7;
+      color: #92400E;
+    }
+    .msg-state-badge.deleted {
+      background: #FEE2E2;
+      color: #B91C1C;
+    }
+    .chat-bubble {
+      background: #F3F6EC;
+      border-radius: 4px 18px 18px 18px;
+      padding: 11px 15px;
+      font-size: 0.92rem;
+      line-height: 1.5;
+      color: var(--ink, #17162F);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .chat-row.is-ai .chat-bubble {
+      background: #EEEAFF;
+      border: 1px solid rgba(118,87,255,0.18);
+    }
+    .chat-row.is-deleted .chat-bubble {
+      background: #FEF2F2;
+      border: 1px dashed #FCA5A5;
+      color: #7F1D1D;
+      font-style: italic;
+    }
+    .chat-bubble mark {
+      background: var(--lime, #E2F7B5);
+      color: var(--ink, #17162F);
+      border-radius: 4px;
+      padding: 0 4px;
+      box-shadow: inset 0 -2px 0 var(--leaf, #B8F34A);
+    }
+
+    .timeline-foot {
+      padding: 12px 18px;
+      border-top: 1px solid #EDF3E0;
+      background: var(--card, #F7FCEB);
+      font-size: 0.78rem;
+      color: var(--muted, #4A5140);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    /* Right Pane: Galaxy Decision Ledger & Action Items */
+    .pane-ledger {
+      background: var(--night, #100F2A);
+      color: var(--star, #F3F1FF);
+      border-radius: 26px;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 28px 60px -36px rgba(16,15,42,0.88);
+      min-height: 620px;
+      max-height: calc(100vh - 180px);
+    }
+    .pane-ledger::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background:
+        radial-gradient(65% 55% at 15% 12%, rgba(118,87,255,0.34), transparent 70%),
+        radial-gradient(50% 45% at 88% 24%, rgba(217,75,255,0.22), transparent 70%),
+        radial-gradient(55% 50% at 65% 96%, rgba(53,200,255,0.18), transparent 70%);
+    }
+    .ledger-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .ledger-top h2 {
+      font-family: var(--display, 'Unbounded Variable', sans-serif);
+      font-size: 1.08rem;
+      font-weight: 500;
+      margin: 0 0 3px;
+      color: var(--star, #F3F1FF);
+    }
+    .ledger-top p {
+      margin: 0;
+      font-size: 0.78rem;
+      color: var(--night-muted, #B9B6D9);
+    }
+    .ledger-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .ledger-scope-tabs {
+      display: inline-flex;
+      background: rgba(255,255,255,0.08);
+      border-radius: 999px;
+      padding: 3px;
+    }
+    .ledger-scope-btn {
+      border: 0;
+      background: transparent;
+      color: var(--night-muted, #B9B6D9);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .ledger-scope-btn.active {
+      background: var(--leaf, #B8F34A);
+      color: var(--ink, #17162F);
+    }
+    .btn-export-md {
+      border: 1px solid rgba(184,243,74,0.5);
+      background: rgba(184,243,74,0.14);
+      color: var(--leaf, #B8F34A);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-export-md:hover {
+      background: var(--leaf, #B8F34A);
+      color: var(--ink, #17162F);
+    }
+
+    .ledger-scroll {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      flex: 1;
+      padding-right: 2px;
+    }
+    .ledger-section-title {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--night-muted, #B9B6D9);
+      font-weight: 700;
+      margin: 0 0 8px;
+    }
+    .decision-card {
+      display: grid;
+      grid-template-columns: 18px minmax(0, 1fr);
+      gap: 10px;
+      padding: 12px 0;
+      border-top: 1px solid rgba(243,241,255,0.12);
+    }
+    .decision-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      margin-top: 4px;
+      background: var(--leaf, #B8F34A);
+      box-shadow: 0 0 14px 2px rgba(184,243,74,0.55);
+    }
+    .decision-card.superseded .decision-dot {
+      background: transparent;
+      box-shadow: inset 0 0 0 2px #8D8AB4;
+    }
+    .decision-title {
+      font-weight: 600;
+      font-size: 0.9rem;
+      line-height: 1.4;
+      color: var(--star, #F3F1FF);
+      margin-bottom: 5px;
+    }
+    .decision-card.superseded .decision-title {
+      text-decoration: line-through;
+      text-decoration-color: #8D8AB4;
+      color: #A8A5CC;
+      font-weight: 500;
+    }
+    .decision-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.75rem;
+      color: var(--night-muted, #B9B6D9);
+    }
+    .dec-status-badge {
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .dec-status-badge.active {
+      background: rgba(184,243,74,0.2);
+      color: var(--leaf, #B8F34A);
+    }
+    .dec-status-badge.superseded {
+      background: rgba(255,255,255,0.1);
+      color: #C4C1E0;
+    }
+
+    .action-item-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(243,241,255,0.1);
+      margin-bottom: 8px;
+      font-size: 0.83rem;
+    }
+    .action-item-row input[type="checkbox"] {
+      margin-top: 3px;
+      accent-color: var(--leaf, #B8F34A);
+      cursor: pointer;
+    }
+    .action-item-row.done .action-text {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+    .action-owner {
+      display: inline-block;
+      margin-top: 4px;
+      font-size: 0.72rem;
+      color: var(--cyan, #35C8FF);
+      font-weight: 600;
+    }
+
+    .empty-pane-msg {
+      text-align: center;
+      padding: 28px 14px;
+      font-size: 0.86rem;
+      color: var(--muted, #4A5140);
+    }
+    .pane-ledger .empty-pane-msg {
+      color: var(--night-muted, #B9B6D9);
+    }
+  </style>
+</head>
+<body class="app-body" data-app-page="conversations">
+  <div id="app-shell">
+    <main class="app-main" id="page-root">
+      <div class="conv-page-head">
+        <div>
+          <div class="kicker">Shared Memory</div>
+          <h1>Conversations &amp; Decision Ledger</h1>
+          <div class="conv-subline">
+            <span>Organisation:</span>
+            <span class="org-pill" id="conv-org-pill">Loading…</span>
+            <span id="conv-counts-summary">0 groups · 0 decisions</span>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn btn-ghost btn-small" id="btn-refresh-convs">Refresh Feed</button>
+        </div>
+      </div>
+
+      <section class="workspace-3pane" aria-label="Conversations and Decision Ledger workspace">
+        <!-- Left Pane: Org-Scoped Groups/Channels -->
+        <aside class="pane-groups" aria-label="Organisation groups and channels">
+          <input type="search" id="group-search-input" class="groups-search" placeholder="Search channel, group, or thread ID…">
+          <div class="platform-tabs" role="tablist" aria-label="Filter by platform">
+            <button type="button" class="plat-tab active" data-plat-filter="all">All</button>
+            <button type="button" class="plat-tab" data-plat-filter="slack">Slack</button>
+            <button type="button" class="plat-tab" data-plat-filter="telegram">Telegram</button>
+            <button type="button" class="plat-tab" data-plat-filter="discord">Discord</button>
+          </div>
+          <div class="group-list" id="group-list-container">
+            <div class="empty-pane-msg">Loading groups…</div>
+          </div>
+        </aside>
+
+        <!-- Center Pane: Chat Message Timeline -->
+        <section class="pane-timeline" aria-label="Selected group message timeline">
+          <div class="isolation-banner">
+            <div class="isolation-banner-left">
+              <span class="isolation-lock" aria-hidden="true">&#128274;</span>
+              <span>Memory isolated to this group only</span>
+            </div>
+            <span class="isolation-thread-tag" id="timeline-thread-id">thread: —</span>
+          </div>
+          <div class="timeline-head">
+            <div>
+              <h2 id="timeline-conv-title">Select a group conversation</h2>
+              <div class="meta" id="timeline-conv-meta">Choose a channel on the left to inspect shared history &amp; KREUU replies.</div>
+            </div>
+          </div>
+          <div class="messages-scroll" id="messages-container">
+            <div class="empty-pane-msg">Select a conversation to view messages.</div>
+          </div>
+          <div class="timeline-foot">
+            <span>Edits &amp; deletions sync directly into KREUU's context store so stale text is never sent to the model.</span>
+            <span id="timeline-retention-note">Window: 500 msgs / 30d TTL</span>
+          </div>
+        </section>
+
+        <!-- Right Pane: Extracted Decision Ledger & Action Items -->
+        <aside class="pane-ledger" aria-label="Extracted decision ledger and action items">
+          <div class="ledger-top">
+            <div>
+              <h2>Decision Ledger</h2>
+              <p id="ledger-subtitle">Extracted from active group</p>
+            </div>
+            <button type="button" class="btn-export-md" id="btn-export-markdown" title="Download decisions as Markdown">
+              &#8681; Export .md
+            </button>
+          </div>
+          <div class="ledger-controls">
+            <div class="ledger-scope-tabs" role="tablist">
+              <button type="button" class="ledger-scope-btn active" data-ledger-scope="conversation">This Group</button>
+              <button type="button" class="ledger-scope-btn" data-ledger-scope="org">All Org</button>
+            </div>
+            <button type="button" class="btn-export-md" id="btn-copy-markdown" style="padding:4px 10px;font-size:0.72rem;">Copy MD</button>
+          </div>
+          <div class="ledger-scroll" id="ledger-container">
+            <div class="empty-pane-msg">Loading decisions…</div>
+          </div>
+        </aside>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      let currentOrg = null;
+      let conversations = [];
+      let decisions = [];
+      let messagesByConv = {};
+      let activeConvId = null;
+      let platformFilter = 'all';
+      let searchQuery = '';
+      let ledgerScope = 'conversation';
+      let doneActions = {};
+
+      function app() { return window.KreuuApp || null; }
+
+      function esc(str) {
+        if (app() && typeof app().escapeHtml === 'function') return app().escapeHtml(str);
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      function relTime(iso) {
+        if (!iso) return '';
+        if (app() && typeof app().formatRelativeTime === 'function') return app().formatRelativeTime(iso);
+        try { return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); } catch { return iso; }
+      }
+
+      function notify(msg, type) {
+        if (app() && typeof app().toast === 'function') app().toast(msg, type || 'info');
+      }
+
+      function getOriginBase() {
+        return (window.location && /^https?:$/i.test(window.location.protocol))
+          ? window.location.origin
+          : 'http://127.0.0.1:8000';
+      }
+
+      async function apiCall(path, options) {
+        if (app() && typeof app().api === 'function') return await app().api(path, options);
+        const res = await fetch(getOriginBase() + path, options);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      }
+
+      function getFallbackDataForOrg(org) {
+        const slug = (org && org.slug || '').toLowerCase();
+        const now = Date.now();
+        const ago = (mins) => new Date(now - mins * 60000).toISOString();
+
+        if (slug.includes('acme')) {
+          const convs = [
+            {
+              id: 'conv-acme-arch',
+              platform: 'slack',
+              external_id: 'T09ACME4412-C09ARCH01',
+              thread_id: 'slack:T09ACME4412-C09ARCH01',
+              title: '#eng-architecture',
+              message_count: 5,
+              last_message_at: ago(18)
+            },
+            {
+              id: 'conv-acme-release',
+              platform: 'discord',
+              external_id: '9841203318842-112004882',
+              thread_id: 'discord:9841203318842-112004882',
+              title: '#v3-release-room',
+              message_count: 4,
+              last_message_at: ago(95)
+            }
+          ];
+          const msgs = {
+            'conv-acme-arch': [
+              { id: 'm-a1', sender_name: 'Nadia Chen', is_bot: false, text: 'Should we keep Redis for short-term group state and Postgres checkpointer for long-term LangGraph memory?', created_at: ago(65) },
+              { id: 'm-a2', sender_name: 'Devon Brooks', is_bot: false, text: 'Yes, Redis 30d TTL handles high-frequency edits/deletes cleanly. Let us also enforce strict org_id isolation on every API query.', created_at: ago(58), edited: true },
+              { id: 'm-a3', sender_name: 'Devon Brooks', is_bot: false, text: 'Temp staging credential note removed.', created_at: ago(50), deleted: true },
+              { id: 'm-a4', sender_name: 'KREUU', is_bot: true, model: 'claude-sonnet-5-5', text: 'Recorded for #eng-architecture:\n• Active Decision: Use Redis (30d TTL) for hot conversation state + AsyncPostgresSaver for durable LangGraph checkpoints.\n• Security Action: Enforce cross-org 404 boundaries on all /api/orgs/{org_id}/* routes.\n(Note: Deleted message was purged from this group’s context.)', created_at: ago(18) }
+            ],
+            'conv-acme-release': [
+              { id: 'm-a5', sender_name: 'Priya Nair', is_bot: false, text: '/kreuu summarise our v3 rollout blockers', created_at: ago(110) },
+              { id: 'm-a6', sender_name: 'KREUU', is_bot: true, model: 'claude-sonnet-5-5', text: 'Summary for #v3-release-room:\n1. Discord Ed25519 signature check verified with PyNaCl.\n2. Cutover moved from Thursday to Monday 09:00 UTC so EU & US on-call overlap.', created_at: ago(95) }
+            ]
+          };
+          const decs = [
+            { id: 'd-acme-1', conversation_id: 'conv-acme-arch', title: 'Run hybrid memory: Redis 30d TTL + AsyncPostgresSaver checkpointer', status: 'active', owner: 'Nadia Chen', created_at: ago(18), action_items: [{ id: 'ai-a1', text: 'Provision Postgres checkpointer tables in staging', owner: 'Devon Brooks', due: 'Thu' }] },
+            { id: 'd-acme-2', conversation_id: 'conv-acme-arch', title: 'Store all chat history strictly in-memory across workers', status: 'superseded', owner: 'Devon Brooks', created_at: ago(1400), superseded_by: 'Hybrid Redis + Postgres memory' },
+            { id: 'd-acme-3', conversation_id: 'conv-acme-release', title: 'Ship v3 cutover Monday 09:00 UTC for EU/US on-call overlap', status: 'active', owner: 'Priya Nair', created_at: ago(95), action_items: [{ id: 'ai-a2', text: 'Verify Discord PyNaCl webhook key rotation', owner: 'Priya Nair', due: 'Fri' }] }
+          ];
+          return { convs, msgs, decs };
+        }
+
+        // Default / ChowKart seeded data
+        const convs = [
+          {
+            id: 'conv-ck-launch',
+            platform: 'slack',
+            external_id: 'T0CM2SEF3PF-C0CMA2B5YSD',
+            thread_id: 'slack:T0CM2SEF3PF-C0CMA2B5YSD',
+            title: '#product-launch',
+            message_count: 6,
+            last_message_at: ago(12)
+          },
+          {
+            id: 'conv-ck-ops',
+            platform: 'telegram',
+            external_id: '-1006051999802',
+            thread_id: 'telegram:-1006051999802',
+            title: 'ChowKart Ops Supergroup',
+            message_count: 4,
+            last_message_at: ago(48)
+          },
+          {
+            id: 'conv-ck-design',
+            platform: 'discord',
+            external_id: '7712049102-8839104421',
+            thread_id: 'discord:7712049102-8839104421',
+            title: '#merchant-onboarding',
+            message_count: 3,
+            last_message_at: ago(210)
+          }
+        ];
+        const msgs = {
+          'conv-ck-launch': [
+            { id: 'm-1', sender_name: 'Tunde Adeyemi', is_bot: false, text: 'Are we still launching the Lagos merchant promo on Tuesday or pushing to Friday?', created_at: ago(42) },
+            { id: 'm-2', sender_name: 'Amara Okafor', is_bot: false, text: 'Let us move launch to Friday 10:00 WAT so courier dispatch load-testing finishes first. Keep minimum basket at ₦4,500.', created_at: ago(36), edited: true },
+            { id: 'm-3', sender_name: 'Samira Bello', is_bot: false, text: 'Agreed! @KREUU extract action items and update the launch decision for this channel.', created_at: ago(24) },
+            { id: 'm-4', sender_name: 'KREUU', is_bot: true, model: 'claude-sonnet-5-5', text: 'Got it — updated Decision Ledger for #product-launch:\n• Active Decision: Launch Lagos merchant promo Friday 10:00 WAT with ₦4,500 minimum basket (supersedes Tuesday date).\n• Action Items:\n  1. Complete courier dispatch load-test — Amara Okafor (Thu)\n  2. Publish merchant banner & push notification copy — Samira Bello (Thu)', created_at: ago(12) }
+          ],
+          'conv-ck-ops': [
+            { id: 'm-5', sender_name: 'Kolawole Musa', is_bot: false, text: 'Zone 4 rider payout batch had a 15-min webhook delay earlier; switching retry window to 30s.', created_at: ago(75) },
+            { id: 'm-6', sender_name: 'Kolawole Musa', is_bot: false, text: 'Draft payout CSV link removed.', created_at: ago(62), deleted: true },
+            { id: 'm-7', sender_name: 'KREUU', is_bot: true, model: 'claude-sonnet-5-5', text: 'Logged in ChowKart Ops Supergroup:\n• Active Decision: Standardise payout webhook retry window to 30s with automatic Slack/Telegram escalation after 3 attempts.', created_at: ago(48) }
+          ],
+          'conv-ck-design': [
+            { id: 'm-8', sender_name: 'Maya Lin', is_bot: false, text: '/kreuu brainstorm 3 onboarding checklist improvements for new kitchens', created_at: ago(225) },
+            { id: 'm-9', sender_name: 'KREUU', is_bot: true, model: 'claude-sonnet-5-5', text: 'Here are 3 high-impact tweaks for #merchant-onboarding:\n1. Instant menu photo OCR import\n2. Live test-order ping before going public\n3. Automated payout bank verification step', created_at: ago(210) }
+          ]
+        };
+        const decs = [
+          {
+            id: 'd-ck-1',
+            conversation_id: 'conv-ck-launch',
+            title: 'Launch Lagos merchant promo Friday 10:00 WAT with ₦4,500 minimum basket',
+            status: 'active',
+            owner: 'Amara Okafor',
+            created_at: ago(12),
+            action_items: [
+              { id: 'ai-ck-1', text: 'Complete courier dispatch load-testing', owner: 'Amara Okafor', due: 'Thu 16:00' },
+              { id: 'ai-ck-2', text: 'Publish merchant banner & push notification copy', owner: 'Samira Bello', due: 'Thu 18:00' }
+            ]
+          },
+          {
+            id: 'd-ck-2',
+            conversation_id: 'conv-ck-launch',
+            title: 'Launch Lagos merchant promo on Tuesday morning',
+            status: 'superseded',
+            owner: 'Tunde Adeyemi',
+            created_at: ago(2880),
+            superseded_by: 'Friday 10:00 WAT launch'
+          },
+          {
+            id: 'd-ck-3',
+            conversation_id: 'conv-ck-ops',
+            title: 'Standardise rider payout webhook retry window to 30s with 3-attempt escalation',
+            status: 'active',
+            owner: 'Kolawole Musa',
+            created_at: ago(48),
+            action_items: [
+              { id: 'ai-ck-3', text: 'Deploy 30s retry policy to Zone 4 dispatcher', owner: 'Kolawole Musa', due: 'Today' }
+            ]
+          },
+          {
+            id: 'd-ck-4',
+            conversation_id: 'conv-ck-design',
+            title: 'Add live test-order ping step before kitchen activation',
+            status: 'active',
+            owner: 'Maya Lin',
+            created_at: ago(210),
+            action_items: [
+              { id: 'ai-ck-4', text: 'Wire test-order sandbox button in kitchen checklist', owner: 'Maya Lin', due: 'Mon' }
+            ]
+          }
+        ];
+        return { convs, msgs, decs };
+      }
+
+      function normalizeConversation(c) {
+        const platform = String(c.platform || 'slack').toLowerCase();
+        const ext = c.external_id || c.external_group_id || c.group_id || c.channel_id || c.id;
+        const threadId = c.thread_id || (ext && ext.includes(':') ? ext : (platform + ':' + ext));
+        return {
+          id: c.id || c.conversation_id || threadId,
+          platform: platform,
+          external_id: ext,
+          thread_id: threadId,
+          title: c.title || c.name || c.channel_name || ext,
+          message_count: c.message_count != null ? c.message_count : (c.messages_count || 0),
+          last_message_at: c.last_message_at || c.last_activity_at || c.updated_at || c.created_at || new Date().toISOString()
+        };
+      }
+
+      function normalizeMessage(m) {
+        const isBot = m.is_bot === true || m.role === 'assistant' || m.sender_role === 'ai' || String(m.sender_name || '').toUpperCase() === 'KREUU';
+        return {
+          id: m.id || ('msg-' + Math.random().toString(36).slice(2, 8)),
+          sender_name: isBot ? 'KREUU' : (m.sender_name || m.author || m.sender || 'Teammate'),
+          is_bot: isBot,
+          model: m.model || (isBot ? 'claude-sonnet-5-5' : null),
+          text: m.text || m.content || m.body || '',
+          edited: Boolean(m.edited || m.is_edited || m.edited_at),
+          deleted: Boolean(m.deleted || m.is_deleted || m.deleted_at),
+          created_at: m.created_at || m.timestamp || new Date().toISOString()
+        };
+      }
+
+      function normalizeDecision(d) {
+        const status = String(d.status || 'active').toLowerCase();
+        const items = Array.isArray(d.action_items) ? d.action_items : [];
+        const headline = d.title || d.summary || d.decision || d.text || 'Untitled decision';
+        const detail = (d.title && d.summary && d.summary !== d.title) ? d.summary : '';
+        return {
+          id: d.id || ('dec-' + Math.random().toString(36).slice(2, 8)),
+          conversation_id: d.conversation_id || d.conv_id || null,
+          conversation_title: d.conversation_title || d.channel_title || d.channel || '',
+          title: headline,
+          summary: detail,
+          status: status === 'superseded' || status === 'archived' ? 'superseded' : 'active',
+          owner: d.owner || d.decided_by || d.author || 'Team',
+          created_at: d.decided_at || d.created_at || d.timestamp || new Date().toISOString(),
+          superseded_by: d.superseded_by || null,
+          action_items: items.map((a, idx) => typeof a === 'string'
+            ? { id: (d.id || 'd') + '-a' + idx, text: a, owner: d.owner || 'Team', due: '' }
+            : { id: a.id || ((d.id || 'd') + '-a' + idx), text: a.text || a.title || a.description || '', owner: a.owner || a.assignee || d.owner || 'Team', due: a.due || a.due_date || '' }
+          )
+        };
+      }
+
+      let orgLoadSeq = 0;
+      let msgLoadSeq = 0;
+
+      async function loadOrgConversationsAndDecisions() {
+        if (!currentOrg) return;
+        const orgId = currentOrg.id;
+        const seq = ++orgLoadSeq;
+        const fallback = getFallbackDataForOrg(currentOrg);
+        messagesByConv = { ...fallback.msgs };
+
+        let nextConvs = [];
+        let nextDecs = [];
+
+        try {
+          const convRes = await apiCall('/api/orgs/' + encodeURIComponent(orgId) + '/conversations');
+          if (!currentOrg || currentOrg.id !== orgId || seq !== orgLoadSeq) return;
+          const convList = Array.isArray(convRes) ? convRes : (convRes && (convRes.conversations || convRes.items || convRes.data)) || [];
+          nextConvs = convList.map(normalizeConversation);
+        } catch {
+          if (!currentOrg || currentOrg.id !== orgId || seq !== orgLoadSeq) return;
+          nextConvs = fallback.convs.map(normalizeConversation);
+        }
+
+        try {
+          const decRes = await apiCall('/api/orgs/' + encodeURIComponent(orgId) + '/decisions');
+          if (!currentOrg || currentOrg.id !== orgId || seq !== orgLoadSeq) return;
+          const decList = Array.isArray(decRes) ? decRes : (decRes && (decRes.decisions || decRes.items || decRes.data)) || [];
+          nextDecs = decList.map(normalizeDecision);
+        } catch {
+          if (!currentOrg || currentOrg.id !== orgId || seq !== orgLoadSeq) return;
+          nextDecs = fallback.decs.map(normalizeDecision);
+        }
+
+        conversations = nextConvs;
+        decisions = nextDecs;
+
+        const summaryEl = document.getElementById('conv-counts-summary');
+        if (summaryEl) {
+          summaryEl.textContent = conversations.length + ' groups · ' + decisions.length + ' decisions';
+        }
+
+        if (!conversations.some(c => c.id === activeConvId)) {
+          activeConvId = conversations.length ? conversations[0].id : null;
+        }
+
+        renderGroupList();
+        if (activeConvId) {
+          await loadMessagesForConversation(activeConvId);
+        } else {
+          renderTimeline(null, []);
+        }
+        if (!currentOrg || currentOrg.id !== orgId || seq !== orgLoadSeq) return;
+        renderLedger();
+      }
+
+      async function loadMessagesForConversation(convId) {
+        if (!currentOrg || !convId) return;
+        const orgId = currentOrg.id;
+        const seq = ++msgLoadSeq;
+        const conv = conversations.find(c => c.id === convId);
+        const container = document.getElementById('messages-container');
+        if (container) container.innerHTML = '<div class="empty-pane-msg">Loading messages…</div>';
+
+        let msgs = [];
+        try {
+          const res = await apiCall('/api/orgs/' + encodeURIComponent(orgId) + '/conversations/' + encodeURIComponent(convId) + '/messages');
+          if (!currentOrg || currentOrg.id !== orgId || seq !== msgLoadSeq || activeConvId !== convId) return;
+          const list = Array.isArray(res) ? res : (res && (res.messages || res.items || res.data)) || [];
+          msgs = list.map(normalizeMessage);
+          messagesByConv[convId] = msgs;
+        } catch {
+          if (!currentOrg || currentOrg.id !== orgId || seq !== msgLoadSeq || activeConvId !== convId) return;
+          const fallbackList = messagesByConv[convId] || [];
+          msgs = fallbackList.map(normalizeMessage);
+        }
+        renderTimeline(conv, msgs);
+      }
+
+      function getFilteredConversations() {
+        const q = searchQuery.trim().toLowerCase();
+        return conversations.filter(c => {
+          if (platformFilter !== 'all' && c.platform !== platformFilter) return false;
+          if (!q) return true;
+          return (
+            String(c.title).toLowerCase().includes(q) ||
+            String(c.thread_id).toLowerCase().includes(q) ||
+            String(c.external_id).toLowerCase().includes(q) ||
+            String(c.platform).toLowerCase().includes(q)
+          );
+        });
+      }
+
+      function renderGroupList() {
+        const container = document.getElementById('group-list-container');
+        if (!container) return;
+        const filtered = getFilteredConversations();
+        if (!filtered.length) {
+          container.innerHTML = '<div class="empty-pane-msg">No matching groups in this organisation.</div>';
+          return;
+        }
+
+        container.innerHTML = filtered.map(c => {
+          const decCount = decisions.filter(d => d.conversation_id === c.id).length;
+          const isActive = c.id === activeConvId;
+          return `
+            <button type="button" class="group-item ${isActive ? 'active' : ''}" data-select-conv="${esc(c.id)}">
+              <div class="group-item-top">
+                <span class="group-title">${esc(c.title)}</span>
+                <span class="plat-pill ${esc(c.platform)}">${esc(c.platform)}</span>
+              </div>
+              <div class="thread-id-chip" title="${esc(c.thread_id)}">${esc(c.thread_id)}</div>
+              <div class="group-item-foot">
+                <span>${decCount} decision${decCount === 1 ? '' : 's'}</span>
+                <span>${esc(relTime(c.last_message_at))}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+      }
+
+      function initials(name) {
+        const parts = String(name || 'U').trim().split(/\s+/);
+        return (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+      }
+
+      function renderTimeline(conv, msgs) {
+        const titleEl = document.getElementById('timeline-conv-title');
+        const metaEl = document.getElementById('timeline-conv-meta');
+        const threadEl = document.getElementById('timeline-thread-id');
+        const container = document.getElementById('messages-container');
+
+        if (!conv) {
+          titleEl.textContent = 'No conversation selected';
+          metaEl.textContent = 'Connect a platform or select a group on the left.';
+          threadEl.textContent = 'thread: none';
+          container.innerHTML = '<div class="empty-pane-msg">No messages to display.</div>';
+          return;
+        }
+
+        titleEl.textContent = conv.title;
+        threadEl.textContent = conv.thread_id;
+        metaEl.innerHTML = `
+          <span class="plat-pill ${esc(conv.platform)}">${esc(conv.platform)}</span>
+          <span>${msgs.length} message${msgs.length === 1 ? '' : 's'} shown</span>
+          <span>&middot;</span>
+          <span>Isolated to ${esc(currentOrg ? currentOrg.name : 'active org')}</span>
+        `;
+
+        if (!msgs.length) {
+          container.innerHTML = '<div class="empty-pane-msg">No messages recorded in this group yet. Mention <code>@KREUU</code> or run <code>/kreuu</code> in the channel to begin.</div>';
+          return;
+        }
+
+        container.innerHTML = msgs.map(m => {
+          const rowClasses = ['chat-row'];
+          if (m.is_bot) rowClasses.push('is-ai');
+          if (m.deleted) rowClasses.push('is-deleted');
+
+          const displayBody = m.deleted
+            ? 'Message deleted by sender — removed from KREUU context store so the AI never sees stale text.'
+            : esc(m.text);
+
+          return `
+            <article class="${rowClasses.join(' ')}">
+              <div class="chat-av ${m.is_bot ? 'ai' : ''}" aria-hidden="true">
+                ${m.is_bot ? 'KR' : esc(initials(m.sender_name))}
+              </div>
+              <div>
+                <div class="chat-meta">
+                  <span class="who">${esc(m.sender_name)}</span>
+                  ${m.is_bot ? '<span class="ai-badge">KREUU AI</span>' : ''}
+                  ${m.is_bot && m.model ? `<span class="time">${esc(m.model)}</span>` : ''}
+                  ${m.edited ? '<span class="msg-state-badge edited">Edited</span>' : ''}
+                  ${m.deleted ? '<span class="msg-state-badge deleted">Deleted</span>' : ''}
+                  <span class="time">${esc(relTime(m.created_at))}</span>
+                </div>
+                <div class="chat-bubble">${displayBody}</div>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function getVisibleDecisions() {
+        if (ledgerScope === 'org' || !activeConvId) return decisions;
+        const scoped = decisions.filter(d => d.conversation_id === activeConvId);
+        return scoped;
+      }
+
+      function renderLedger() {
+        const container = document.getElementById('ledger-container');
+        const sub = document.getElementById('ledger-subtitle');
+        const activeConv = conversations.find(c => c.id === activeConvId);
+        if (sub) {
+          sub.textContent = ledgerScope === 'org'
+            ? ('All decisions in ' + (currentOrg ? currentOrg.name : 'org'))
+            : (activeConv ? ('Extracted from ' + activeConv.title) : 'Select a group');
+        }
+
+        const list = getVisibleDecisions();
+        if (!list.length) {
+          container.innerHTML = '<div class="empty-pane-msg">No extracted decisions for this scope yet. Ask KREUU to summarise or extract action items in chat.</div>';
+          return;
+        }
+
+        const allActions = [];
+        list.forEach(d => {
+          (d.action_items || []).forEach(ai => {
+            if (ai.text) allActions.push({ ...ai, decisionTitle: d.title });
+          });
+        });
+
+        const decisionsHtml = `
+          <div>
+            <div class="ledger-section-title">Decisions (${list.length})</div>
+            ${list.map(d => `
+              <div class="decision-card ${d.status === 'superseded' ? 'superseded' : ''}">
+                <div class="decision-dot" aria-hidden="true"></div>
+                <div>
+                  <div class="decision-title">${esc(d.title)}</div>
+                  ${d.summary ? `<div style="font-size:0.78rem;color:var(--night-muted,#B9B6D9);margin-bottom:5px;line-height:1.4;">${esc(d.summary)}</div>` : ''}
+                  <div class="decision-meta">
+                    <span class="dec-status-badge ${esc(d.status)}">${esc(d.status)}</span>
+                    <span>Owner: <strong style="color:var(--star,#F3F1FF);">${esc(d.owner)}</strong></span>
+                    <span>&middot; ${esc(relTime(d.created_at))}</span>
+                  </div>
+                  ${d.superseded_by ? `<div class="decision-meta" style="margin-top:3px;">Superseded by: ${esc(d.superseded_by)}</div>` : ''}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+
+        const actionsHtml = allActions.length ? `
+          <div>
+            <div class="ledger-section-title">Action Items (${allActions.length})</div>
+            ${allActions.map(ai => {
+              const checked = Boolean(doneActions[ai.id]);
+              return `
+                <label class="action-item-row ${checked ? 'done' : ''}">
+                  <input type="checkbox" data-toggle-action="${esc(ai.id)}" ${checked ? 'checked' : ''}>
+                  <div>
+                    <div class="action-text">${esc(ai.text)}</div>
+                    <span class="action-owner">${esc(ai.owner)}${ai.due ? ' · Due ' + esc(ai.due) : ''}</span>
+                  </div>
+                </label>
+              `;
+            }).join('')}
+          </div>
+        ` : '';
+
+        container.innerHTML = decisionsHtml + actionsHtml;
+      }
+
+      function buildMarkdownExport() {
+        const activeConv = conversations.find(c => c.id === activeConvId);
+        const list = getVisibleDecisions();
+        const orgName = currentOrg ? currentOrg.name : 'KREUU Organisation';
+        const lines = [];
+        lines.push('# KREUU Decision Ledger — ' + orgName);
+        lines.push('');
+        if (ledgerScope === 'conversation' && activeConv) {
+          lines.push('- **Group:** ' + activeConv.title + ' (' + activeConv.platform + ')');
+          lines.push('- **Isolated Thread ID:** `' + activeConv.thread_id + '`');
+        } else {
+          lines.push('- **Scope:** All Organisation Conversations');
+        }
+        lines.push('- **Exported:** ' + new Date().toISOString());
+        lines.push('');
+
+        const active = list.filter(d => d.status === 'active');
+        const superseded = list.filter(d => d.status === 'superseded');
+
+        lines.push('## Active Decisions (' + active.length + ')');
+        if (!active.length) lines.push('_None recorded._');
+        active.forEach(d => {
+          lines.push('- **' + d.title + '** — Owner: ' + d.owner + ' (' + d.created_at + ')');
+        });
+        lines.push('');
+
+        if (superseded.length) {
+          lines.push('## Superseded Decisions (' + superseded.length + ')');
+          superseded.forEach(d => {
+            lines.push('- ~~' + d.title + '~~ — Owner: ' + d.owner + (d.superseded_by ? ' (Superseded by: ' + d.superseded_by + ')' : ''));
+          });
+          lines.push('');
+        }
+
+        const actions = [];
+        list.forEach(d => (d.action_items || []).forEach(a => actions.push(a)));
+        lines.push('## Action Items (' + actions.length + ')');
+        if (!actions.length) lines.push('_No action items extracted._');
+        actions.forEach(a => {
+          const mark = doneActions[a.id] ? 'x' : ' ';
+          lines.push('- [' + mark + '] ' + a.text + ' — **' + a.owner + '**' + (a.due ? ' (Due: ' + a.due + ')' : ''));
+        });
+        lines.push('');
+        return lines.join('\n');
+      }
+
+      function downloadMarkdown() {
+        const md = buildMarkdownExport();
+        const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const slug = (currentOrg && currentOrg.slug) ? currentOrg.slug : 'kreuu';
+        a.href = url;
+        a.download = 'kreuu-decisions-' + slug + '.md';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        notify('Exported Decision Ledger as Markdown.', 'success');
+      }
+
+      async function copyMarkdown() {
+        const md = buildMarkdownExport();
+        try {
+          await navigator.clipboard.writeText(md);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = md;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+        }
+        notify('Decision Ledger Markdown copied to clipboard.', 'success');
+      }
+
+      function syncOrg(org) {
+        currentOrg = org || (app() && app().getActiveOrg ? app().getActiveOrg() : null) || {
+          id: 'org-chowkart',
+          name: 'ChowKart',
+          slug: 'chowkart',
+          plan: 'pro'
+        };
+        const pill = document.getElementById('conv-org-pill');
+        if (pill) pill.textContent = currentOrg.name + (currentOrg.slug ? ' (' + currentOrg.slug + ')' : '');
+        activeConvId = null;
+        loadOrgConversationsAndDecisions();
+      }
+
+      function bindEvents() {
+        document.getElementById('group-search-input').addEventListener('input', (e) => {
+          searchQuery = e.target.value || '';
+          renderGroupList();
+        });
+
+        document.querySelectorAll('[data-plat-filter]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            platformFilter = btn.dataset.platFilter;
+            document.querySelectorAll('[data-plat-filter]').forEach(b => b.classList.toggle('active', b === btn));
+            renderGroupList();
+          });
+        });
+
+        document.querySelectorAll('[data-ledger-scope]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ledgerScope = btn.dataset.ledgerScope;
+            document.querySelectorAll('[data-ledger-scope]').forEach(b => b.classList.toggle('active', b === btn));
+            renderLedger();
+          });
+        });
+
+        document.getElementById('btn-export-markdown').addEventListener('click', downloadMarkdown);
+        document.getElementById('btn-copy-markdown').addEventListener('click', copyMarkdown);
+        document.getElementById('btn-refresh-convs').addEventListener('click', () => {
+          loadOrgConversationsAndDecisions();
+          notify('Refreshed conversations and decision ledger.', 'info');
+        });
+
+        document.addEventListener('click', (e) => {
+          const convBtn = e.target.closest('[data-select-conv]');
+          if (convBtn) {
+            activeConvId = convBtn.dataset.selectConv;
+            renderGroupList();
+            loadMessagesForConversation(activeConvId);
+            renderLedger();
+          }
+        });
+
+        document.addEventListener('change', (e) => {
+          const chk = e.target.closest('[data-toggle-action]');
+          if (chk) {
+            doneActions[chk.dataset.toggleAction] = chk.checked;
+            renderLedger();
+          }
+        });
+      }
+
+      let initialized = false;
+      function init() {
+        if (initialized) return;
+        initialized = true;
+        bindEvents();
+        if (app() && app().ready) {
+          syncOrg(app().getActiveOrg());
+        } else {
+          setTimeout(() => {
+            if (!currentOrg) {
+              syncOrg(app() && app().getActiveOrg ? app().getActiveOrg() : null);
+            }
+          }, 350);
+        }
+      }
+
+      window.addEventListener('kreuu:ready', () => {
+        syncOrg(app() && app().getActiveOrg ? app().getActiveOrg() : null);
+      });
+      window.addEventListener('kreuu:org-changed', (e) => {
+        syncOrg(e && e.detail ? e.detail : null);
+      });
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
