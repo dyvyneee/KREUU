@@ -165,7 +165,16 @@ def create_app(*, webhook_handler: WebhookHandler | None = None) -> FastAPI:
                                 runtime_settings.postgres_psycopg_dsn()
                             )
                         )
-                        await checkpointer.setup()
+                        try:
+                            await checkpointer.setup()
+                        except Exception as setup_exc:
+                            # Multi-worker startup race: another uvicorn worker ran setup() concurrently.
+                            if "checkpoint_migrations_pkey" in str(setup_exc) or "already exists" in str(setup_exc):
+                                logger.info(
+                                    "LangGraph checkpoint tables already initialized by sibling worker."
+                                )
+                            else:
+                                raise
                     elif checkpointer_mode != "memory":
                         raise ValueError(
                             f"Unsupported KREUU_CHECKPOINTER={checkpointer_mode!r}; "
