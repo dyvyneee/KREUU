@@ -20,6 +20,7 @@ from sqlalchemy import text
 
 from app.api.auth import router as auth_router
 from app.api.organizations import router as organizations_router
+from app.api.public import router as public_router
 from app.api.webhooks import router as webhooks_router
 from app.core.config import Settings, load_env
 from app.db.database import engine
@@ -229,6 +230,7 @@ def create_app(*, webhook_handler: WebhookHandler | None = None) -> FastAPI:
     application.include_router(auth_router)
     application.include_router(organizations_router)
     application.include_router(webhooks_router)
+    application.include_router(public_router)
 
     frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
     if frontend_dir.is_dir():
