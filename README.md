@@ -1,4 +1,9 @@
 # KREUU
+
+> **`kreuu-live/` is the KREUU that's live today** on Discord and Telegram (website, bots, AI engine, admin page). It runs on its own: see `kreuu-live/README.md` and `kreuu-live/ADMIN.md`. To deploy it from this repo, set the hosting service's root directory to `kreuu-live`.
+>
+> Organisations, multiple workspaces and paid plans are planned for later, paid versions of KREUU. Their pages were taken out of Get started and Sign up; the code is in this repo's history (commit `7541ae2`) if the team needs it.
+
 An AI-powered collaborative communication platform that brings people and AI assistants together in shared conversations.
 
 

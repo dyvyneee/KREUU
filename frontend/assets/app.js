@@ -1104,8 +1104,6 @@
       section: 'Organisation',
       items: [
         { key: 'dashboard', href: 'dashboard.html', label: 'Overview', icon: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>' },
-        { key: 'organizations', href: 'organizations.html', label: 'Organisations & Team', icon: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>' },
-        { key: 'billing', href: 'billing.html', label: 'Plans & Billing', icon: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>' },
       ],
     },
     {
@@ -1375,7 +1373,6 @@
           '<div><b>Group Isolation Active</b><span id="kreuu-sidebar-iso-slug">Tenant scoped</span></div>' +
         '</div>' +
         '<div class="sidebar-links-row">' +
-          '<a class="sidebar-mini-link" href="onboarding.html">+ Setup Wizard</a>' +
           '<a class="sidebar-mini-link" href="kreuu-website.html">Website</a>' +
         '</div>' +
       '</div>';
@@ -1404,7 +1401,6 @@
             '<div class="org-menu-list" id="kreuu-org-menu-list"></div>' +
             '<div class="org-menu-divider"></div>' +
             '<button type="button" class="org-menu-action" id="kreuu-new-org-shortcut">+ New Organisation</button>' +
-            '<a class="org-menu-action" href="organizations.html">Manage Organisations &amp; RBAC</a>' +
           '</div>' +
         '</div>' +
       '</div>' +
@@ -1416,7 +1412,6 @@
           '<button type="button" class="user-menu-btn" id="kreuu-user-menu-btn" aria-haspopup="menu" aria-expanded="false"></button>' +
           '<div class="user-dropdown" role="menu">' +
             '<div class="user-dropdown-head" id="kreuu-user-dropdown-head"></div>' +
-            '<a class="user-dropdown-item" href="onboarding.html">Multi-Org Setup Wizard</a>' +
             '<a class="user-dropdown-item" href="auth.html">Switch Account / Sign In</a>' +
             '<a class="user-dropdown-item" href="kreuu-website.html">Back to Website</a>' +
             '<button type="button" class="user-dropdown-item danger" id="kreuu-logout-btn">Sign Out</button>' +
