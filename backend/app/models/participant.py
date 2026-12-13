@@ -49,6 +49,10 @@ class Participant(Base):
         server_default="member",
     )
 
+    external_sender_id = Column(String(128), nullable=True)
+
+    display_name = Column(String(150), nullable=True)
+
     joined_at = Column(
         DateTime(timezone=True),
         nullable=False,

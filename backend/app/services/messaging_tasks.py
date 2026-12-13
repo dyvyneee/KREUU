@@ -2,7 +2,8 @@
 
 `CeleryDispatcher` queues each acknowledged webhook message here; a worker
 rebuilds the `InboundMessage`, routes it through `MessageRouterService`
-(KREUU Core + Redis history) and delivers the reply to the platform.
+(KREUU Core + Redis history + optional PostgreSQL checkpointer & archive)
+and delivers the reply to the platform.
 
 Transient failures before delivery (AI provider down, Redis lock busy, long
 rate limits) are retried by Celery with backoff, so they survive worker
@@ -16,6 +17,8 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
+from contextlib import AsyncExitStack
 from typing import Any, Callable
 
 from app.services.celery_app import celery_app
@@ -46,28 +49,73 @@ HARD_TIME_LIMIT_SECONDS = SOFT_TIME_LIMIT_SECONDS + 30
 
 
 async def _close(router: MessageRouterService) -> None:
-    close = getattr(getattr(router.conversation_store, "_redis", None), "aclose", None)
+    store = router.conversation_store
+    store_close = getattr(store, "aclose", None)
+    if store_close is not None:
+        await store_close()
+        return
+    close = getattr(getattr(store, "_redis", None), "aclose", None)
     if close is not None:
         await close()
 
 
+def _postgres_archive_enabled() -> bool:
+    flag = os.getenv("KREUU_ARCHIVE_POSTGRES")
+    if flag is not None:
+        return flag.strip().lower() in {"1", "true", "yes", "on"}
+    return os.getenv("KREUU_CHECKPOINTER", "memory").strip().lower() == "postgres"
+
+
+async def _build_default_worker_router(stack: AsyncExitStack) -> MessageRouterService:
+    from app.core.ai.router import get_provider
+    from app.core.config import Settings, load_env
+    from app.core.langgraph.engine import KreuuCore
+    from app.integrations.runtime import build_redis_store, build_router_service
+
+    load_env()
+    checkpointer: Any = None
+    if os.getenv("KREUU_CHECKPOINTER", "memory").strip().lower() == "postgres":
+        from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+
+        checkpointer = await stack.enter_async_context(
+            AsyncPostgresSaver.from_conn_string(Settings().postgres_psycopg_dsn())
+        )
+
+    store: Any = build_redis_store()
+    if _postgres_archive_enabled():
+        from app.services.postgres_archive import ArchivedConversationStore, PostgresArchiveRepository
+
+        store = ArchivedConversationStore(store, PostgresArchiveRepository())
+
+    core = KreuuCore(provider=get_provider(), checkpointer=checkpointer)
+    return build_router_service(core=core, conversation_store=store)
+
+
 async def _route_once(payload: dict[str, Any]) -> dict[str, Any] | None:
     inbound = InboundMessage.model_validate(payload)
-    router = router_factory()
-    try:
-        result = await router.route_message(inbound)
-    finally:
-        await _close(router)
+    async with AsyncExitStack() as stack:
+        if router_factory is _default_router_factory:
+            router = await _build_default_worker_router(stack)
+        else:
+            router = router_factory()
+        try:
+            result = await router.route_message(inbound)
+        finally:
+            await _close(router)
     return result.model_dump(mode="json")
 
 
 async def _apologise(payload: dict[str, Any], exc: BaseException) -> None:
     inbound = InboundMessage.model_validate(payload)
-    router = router_factory()
-    try:
-        await send_failure_reply(router, inbound, exc)
-    finally:
-        await _close(router)
+    async with AsyncExitStack() as stack:
+        if router_factory is _default_router_factory:
+            router = await _build_default_worker_router(stack)
+        else:
+            router = router_factory()
+        try:
+            await send_failure_reply(router, inbound, exc)
+        finally:
+            await _close(router)
 
 
 @celery_app.task(

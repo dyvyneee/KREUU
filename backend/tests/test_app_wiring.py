@@ -177,3 +177,19 @@ def test_tunnel_health_endpoint_unconfigured_and_validation(monkeypatch):
 
         bad = client.post("/health/tunnel", json={"public_url": "not-a-url"})
         assert bad.status_code == 422
+
+
+def test_root_redirects_browsers_to_landing_page_and_serves_json_to_api(monkeypatch):
+    monkeypatch.setenv("KREUU_MODEL_PROVIDER", "fake")
+    with TestClient(create_app()) as client:
+        api_resp = client.get("/", headers={"Accept": "application/json"}, follow_redirects=False)
+        assert api_resp.status_code == 200
+        assert api_resp.json()["message"] == "Welcome to KREUU"
+
+        browser_resp = client.get(
+            "/",
+            headers={"Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"},
+            follow_redirects=False,
+        )
+        assert browser_resp.status_code == 302
+        assert browser_resp.headers["location"] == "/app/kreuu-website.html"

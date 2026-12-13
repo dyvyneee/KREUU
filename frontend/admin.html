@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>KREUU · Sign-ups</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/unbounded/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/geist/index.css">
+<style>
+:root{--ink:#17162F;--muted:#5A6450;--line:#E1ECD3;--lime:#B8F34A;--lime-soft:#EEF9DC;--violet:#4F2BC9;--bg:#F6FBEF}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'Geist Variable',system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:26px;flex-wrap:wrap}
+h1{font:500 1.6rem 'Unbounded Variable',sans-serif;letter-spacing:-.03em;margin:0}
+h1 small{display:block;font:400 .9rem 'Geist Variable',sans-serif;color:var(--muted);letter-spacing:0;margin-top:4px}
+button,.btn{font:inherit;font-weight:600;border:0;border-radius:999px;padding:10px 16px;cursor:pointer;background:var(--ink);color:var(--lime);text-decoration:none;display:inline-flex;gap:8px;align-items:center}
+.btn.ghost{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+:focus-visible{outline:3px solid #7657FF;outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:22px}
+.card{background:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 0 0 1px var(--line);text-align:left;color:var(--ink);font-weight:400;display:block;border-radius:18px}
+.card.on{box-shadow:0 0 0 2px var(--ink)}
+.card b{display:block;font:500 1.9rem 'Unbounded Variable',sans-serif;letter-spacing:-.03em}
+.card span{color:var(--muted);font-size:.9rem}
+.card em{font-style:normal;font-size:.8rem;color:#2F7D1E;background:var(--lime-soft);border-radius:99px;padding:2px 8px;margin-left:6px}
+.bar{display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap}
+.bar input{font:inherit;border:1.5px solid var(--line);border-radius:12px;padding:10px 12px;min-width:260px;background:#fff}
+.table{background:#fff;border-radius:18px;box-shadow:0 0 0 1px var(--line);overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:760px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid #EEF4E6;vertical-align:top}
+th{font-size:.8rem;color:var(--muted);font-weight:600;background:#FBFDF7;position:sticky;top:0}
+td.when{white-space:nowrap;color:var(--muted);font-size:.88rem}
+td.details{font-size:.9rem;color:#3F4A36;max-width:420px}
+.kind{font-size:.78rem;font-weight:600;border-radius:99px;padding:3px 9px;background:var(--lime-soft);white-space:nowrap}
+.empty{padding:40px;text-align:center;color:var(--muted)}
+.gate{max-width:420px;margin:12vh auto;background:#fff;border-radius:24px;padding:28px;box-shadow:0 0 0 1px var(--line),0 30px 60px -40px rgba(47,93,36,.5)}
+.gate h1{margin-bottom:8px}.gate p{color:var(--muted);margin:0 0 18px}
+.gate input{width:100%;font:inherit;border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+.err{color:#B42318;min-height:1.3em;font-size:.9rem;margin:0 0 8px}
+@media(max-width:900px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="gate" id="gate">
+    <h1>Team sign-ups</h1>
+    <p>Enter the admin token to see who joined KREUU. Ask the team lead for it.</p>
+    <form id="gateForm">
+      <label for="token" style="font-weight:600;display:block;margin-bottom:6px">Admin token</label>
+      <input id="token" type="password" autocomplete="current-password" required>
+      <p class="err" id="gateErr" role="alert"></p>
+      <button type="submit">Open dashboard</button>
+    </form>
+  </section>
+
+  <section id="dash" hidden>
+    <header>
+      <h1>KREUU sign-ups<small id="updated">Loading…</small></h1>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn ghost" id="refresh" type="button">Refresh</button>
+        <button class="btn" id="csv" type="button">Download CSV</button>
+        <button class="btn ghost" id="lock" type="button">Lock</button>
+      </div>
+    </header>
+    <div class="cards" id="cards" role="tablist" aria-label="Kinds of sign-up"></div>
+    <div class="bar">
+      <input id="search" type="search" placeholder="Search by email, name or group" aria-label="Search sign-ups">
+      <span id="count" style="color:var(--muted)"></span>
+    </div>
+    <div class="table"><table>
+      <thead><tr><th>When</th><th>Type</th><th>Email</th><th>Name</th><th>Details</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </section>
+</main>
+<script>
+const KINDS = [['waitlist','Waitlist'],['account','Accounts'],['setup','Group setups'],['partner','Partners'],['feedback','Suggestions']];
+const $ = s => document.querySelector(s);
+let token = sessionStorage.getItem('kreuu:admin') || '', kind = 'waitlist', items = [];
+
+async function call(path){
+  const r = await fetch(path, {headers:{'x-admin-token':token}});
+  if (!r.ok){ let m = 'Something went wrong.'; try { const j = await r.json(); m = j.error || j.detail || m } catch(_){}; const e = new Error(m); e.status = r.status; throw e }
+  return r;
+}
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
+function when(iso){ if(!iso) return ''; const d = new Date(iso.endsWith('Z')||iso.includes('+') ? iso : iso+'Z'); return d.toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}) }
+function details(d){ return Object.entries(d||{}).map(([k,v]) => `<b>${esc(k.replace(/_/g,' '))}:</b> ${esc(Array.isArray(v)?v.join(', '):v)}`).join(' · ') }
+
+async function load(){
+  try {
+    const stats = await (await call('/api/v1/admin/stats')).json();
+    $('#cards').innerHTML = KINDS.map(([k,label]) => { const s = stats[k==='account'?'accounts':k] || {total:0,last_7_days:0};
+      return `<button class="card${k===kind?' on':''}" role="tab" aria-selected="${k===kind}" data-kind="${k}"><b>${s.total}</b><span>${label}</span>${s.last_7_days?`<em>+${s.last_7_days} this week</em>`:''}</button>` }).join('');
+    items = (await (await call('/api/v1/admin/signups?kind='+kind)).json()).items;
+    render();
+    $('#updated').textContent = 'Updated ' + new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+    $('#gate').hidden = true; $('#dash').hidden = false;
+  } catch(e){
+    if (e.status === 401 || e.status === 503){ sessionStorage.removeItem('kreuu:admin'); token=''; $('#dash').hidden = true; $('#gate').hidden = false; $('#gateErr').textContent = e.message; }
+    else $('#updated').textContent = e.message;
+  }
+}
+function render(){
+  const q = $('#search').value.trim().toLowerCase();
+  const list = q ? items.filter(i => JSON.stringify(i).toLowerCase().includes(q)) : items;
+  $('#count').textContent = list.length + (list.length===1?' person':' people');
+  $('#rows').innerHTML = list.length ? list.map(i => `<tr><td class="when">${esc(when(i.created_at))}</td><td><span class="kind">${esc(i.kind)}</span></td>
+    <td>${i.email?`<a href="mailto:${esc(i.email)}">${esc(i.email)}</a>`:'<span style="color:var(--muted)">not given</span>'}</td><td>${esc(i.name)}</td><td class="details">${details(i.data)}</td></tr>`).join('')
+    : `<tr><td colspan="5" class="empty">No ${KINDS.find(k=>k[0]===kind)[1].toLowerCase()} yet.</td></tr>`;
+}
+$('#gateForm').onsubmit = e => { e.preventDefault(); token = $('#token').value.trim(); sessionStorage.setItem('kreuu:admin', token); $('#gateErr').textContent=''; load(); };
+$('#cards').onclick = e => { const c = e.target.closest('[data-kind]'); if (c){ kind = c.dataset.kind; load(); } };
+$('#search').oninput = render;
+$('#refresh').onclick = load;
+$('#lock').onclick = () => { sessionStorage.removeItem('kreuu:admin'); location.reload(); };
+$('#csv').onclick = async () => { try { const blob = await (await call('/api/v1/admin/signups.csv?kind='+kind)).blob();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'kreuu-'+kind+'.csv'; a.click(); URL.revokeObjectURL(a.href); } catch(e){ alert(e.message) } };
+if (token) load();
+setInterval(() => { if (!$('#dash').hidden && !document.hidden) load(); }, 60000);
+</script>
+</body>
+</html>
