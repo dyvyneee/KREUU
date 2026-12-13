@@ -9,5 +9,6 @@ from app.models.multi_org import (  # noqa: F401
     WorkspaceMember,
 )
 from app.models.participant import Participant  # noqa: F401
+from app.models.signup import Signup  # noqa: F401
 from app.models.user import User  # noqa: F401
 from app.models.workspace import Workspace  # noqa: F401

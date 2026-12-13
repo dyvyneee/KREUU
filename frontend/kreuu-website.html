@@ -1583,8 +1583,8 @@ sup a{text-decoration:none;font-family:var(--sans);font-size:.72em;font-weight:6
    Errors: 4xx {error:"Human-readable message"}; the site shows that message.
    ===================================================================== */
 window.KREUU_CONFIG = {
-  API_BASE: '',
-  CONTACT_EMAIL: 'dyvyddiva@gmail.com'
+  API_BASE: /^https?:$/.test(location.protocol) ? location.origin : '',  // same server as the page; '' = demo mode
+  CONTACT_EMAIL: 'hello@kreuu.org'
 };
 </script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>

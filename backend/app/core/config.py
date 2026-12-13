@@ -84,6 +84,15 @@ class Settings(BaseSettings):
     DISCORD_APPLICATION_ID: str | None = None
     DISCORD_BOT_USER_ID: str | None = None
 
+    # --- Sign-ups, waitlist and the team's sign-up dashboard (/app/admin.html) ---
+    ADMIN_TOKEN: str | None = None          # long random string; required to view sign-ups
+    NOTIFY_EMAIL: str | None = None         # e.g. hello@kreuu.org: gets an email for every new sign-up
+    SMTP_HOST: str = "mail.spacemail.com"   # Spacemail (Spaceship) outgoing mail server
+    SMTP_PORT: int = 465                    # 465 = SSL, 587 = STARTTLS
+    SMTP_USER: str | None = None            # e.g. hello@kreuu.org
+    SMTP_PASSWORD: str | None = None
+    PUBLIC_FORM_RATE_LIMIT: int = 10        # submissions per IP per minute (anti-spam)
+
     model_config = SettingsConfigDict(
         env_file=str(_ENV_FILE),
         env_file_encoding="utf-8",

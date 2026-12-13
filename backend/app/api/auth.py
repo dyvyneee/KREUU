@@ -1,6 +1,6 @@
 """Authentication API routes for KREUU."""
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.database import get_db
@@ -23,12 +23,16 @@ router = APIRouter(
 )
 async def register(
     user_data: UserCreate,
+    background: BackgroundTasks,
     db: AsyncSession = Depends(get_db),
 ):
     """Register a new KREUU user."""
 
     try:
         user = await register_user(db, user_data)
+        from app.core.config import Settings
+        from app.services import signups
+        background.add_task(signups.notify, Settings(), "account", signups.user_public(user))
         return UserPublic.model_validate(user)
 
     except ValueError as error:
