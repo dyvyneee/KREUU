@@ -170,13 +170,13 @@
       </div>
 
       <div class="auth-hero-copy">
-        <p class="kicker">Multi-Organisational Control Plane</p>
+        <p class="kicker">Your KREUU account</p>
         <h1 class="display">Teams don’t lose messages. They lose <span class="glow-word">decisions</span>.</h1>
-        <p>Sign in to manage organisations, connect Slack, Telegram and Discord groups, configure specialised AI agents, and audit every decision with strict tenant isolation.</p>
+        <p>Sign in to see the groups KREUU is in, what they decided, and how KREUU behaves in each one.</p>
         <ul class="auth-points">
-          <li><span class="pt-dot"></span><span><b>True multi-org switching:</b> move cleanly between workspaces like ChowKart, Acme Labs, and student sandboxes.</span></li>
-          <li><span class="pt-dot"></span><span><b>Hard group isolation:</b> every thread is strictly scoped to <span class="code-pill">platform:org-group</span>.</span></li>
-          <li><span class="pt-dot"></span><span><b>Zero-lock-in AI router:</b> switch Anthropic Claude, OpenAI GPT, or Google Gemini per organisation.</span></li>
+          <li><span class="pt-dot"></span><span><b>Live on Discord and Telegram:</b> add KREUU to a group in about 20 seconds.</span></li>
+          <li><span class="pt-dot"></span><span><b>Each group stays separate:</b> KREUU never mixes one group's messages with another's.</span></li>
+          <li><span class="pt-dot"></span><span><b>Free while in development:</b> every suggestion helps us improve.</span></li>
         </ul>
       </div>
 
@@ -225,7 +225,7 @@
         <form id="panel-register" role="tabpanel" aria-labelledby="tab-register" hidden novalidate>
           <div style="margin-bottom:18px">
             <h2 class="display" style="font-size:1.35rem">Create your account</h2>
-            <p class="muted" style="margin:4px 0 0;font-size:.9rem">Start a new organisation or join your team on KREUU.</p>
+            <p class="muted" style="margin:4px 0 0;font-size:.9rem">Create an account to manage KREUU in your groups.</p>
           </div>
 
           <div class="field">
@@ -256,16 +256,15 @@
             <div class="error-text" id="reg-confirm-err"></div>
           </div>
 
-          <button type="submit" class="btn btn-primary btn-block" id="reg-submit" style="margin-top:8px">Create Account &amp; Set Up Organisation</button>
+          <button type="submit" class="btn btn-primary btn-block" id="reg-submit" style="margin-top:8px">Create account</button>
         </form>
 
         <div class="auth-divider">or explore immediately</div>
 
         <div class="demo-box">
-          <p><strong>No PostgreSQL running locally?</strong> Enter interactive Demo Mode with pre-seeded multi-org workspaces (ChowKart, Acme Labs &amp; Founders Sandbox).</p>
+          <p><strong>No PostgreSQL running locally?</strong> Explore the dashboard with sample data.</p>
           <div class="row">
             <button type="button" class="btn btn-lime btn-sm" id="btn-demo-dashboard" style="flex:1">Continue in Demo Mode</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="btn-demo-onboarding">Launch Setup Wizard</button>
           </div>
         </div>
       </div>
@@ -449,8 +448,8 @@
             fallback: false,
           });
           window.KreuuApp.setSession(loginRes.access_token, loginRes.user || user, { demo: false });
-          window.KreuuApp.toast('Account created! Let us set up your organisation.', 'success');
-          window.location.href = 'onboarding.html';
+          window.KreuuApp.toast('Account created. Now add KREUU to your group.', 'success');
+          window.location.href = 'kreuu-website.html#/get-started';
         } catch (err) {
           if (err && err.status === 409) {
             showBanner('An account with this email already exists. Switch to Sign In above.');
@@ -461,7 +460,7 @@
           }
         } finally {
           btn.disabled = false;
-          btn.textContent = 'Create Account & Set Up Organisation';
+          btn.textContent = 'Create account';
         }
       });
 
@@ -472,10 +471,6 @@
         window.location.href = safeNextUrl('dashboard.html');
       });
 
-      document.getElementById('btn-demo-onboarding').addEventListener('click', function () {
-        window.KreuuApp.enterDemoMode();
-        window.location.href = 'onboarding.html';
-      });
     });
   </script>
 </body>
