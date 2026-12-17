@@ -27,6 +27,7 @@ except ImportError as exc:  # pragma: no cover
 from app.core.ai import personas
 from app.core.ai.types import Action, Message, Reply
 from app.core.container import Container, get_container
+from app.core.reliability import alerts_for
 from app.core.ai.engine import PROPOSAL_HEAD
 from app.integrations.discord.normalise import chunk, history_message, is_admin, private_channel_id, to_message
 
@@ -137,7 +138,7 @@ class KreuuBot(discord.Client):
                          f"Right now I'm **{p.emoji} {p.name}**: {p.tagline}.\n"
                          "• **@KREUU help** to see what I can do\n• **@KREUU catch me up** for a summary\n"
                          "• **@KREUU be quiet** and I'll only reply when mentioned\n• **/personality** to change my vibe\n\n"
-                         "Admins can remove me any time. Questions: hello@kreuu.org"),
+                         "KREUU is for adults (18+). Admins can remove me any time. Questions: hello@kreuu.org"),
             colour=discord.Colour.from_str(p.colour[1]))
         embed.set_thumbnail(url=self.avatar_url(p.key))
         embed.set_footer(text="KREUU is free while in development · kreuu.org")
@@ -159,8 +160,9 @@ class KreuuBot(discord.Client):
                     reply = await asyncio.to_thread(self.c.engine.receive, msg)
             else:
                 reply = await asyncio.to_thread(self.c.engine.receive, msg)
-        except Exception:
+        except Exception as exc:
             log.exception("engine error")
+            alerts_for(self.c.notifier).report("discord message", exc)
             if called:
                 await message.reply("Sorry, something went wrong on my side. Try again in a moment.",
                                     mention_author=False)
